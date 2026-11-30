@@ -13,6 +13,12 @@ import { formatInternalEmailSubject } from "./internalEmailSubject.ts";
 
 const HK_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** 同一帳號本週不同 IP 數大於 2 才算多 IP。 */
+const MULTI_IP_RULE_LABEL = "大於 2 個不同 IP";
+
+function isMultiIpAccount(uniqueIpCount: number): boolean {
+  return uniqueIpCount > 2;
+}
 
 export function normalizeIp(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -284,7 +290,7 @@ export function aggregateWeeklyLoginLogs(
       return (a.email ?? a.name).localeCompare(b.email ?? b.name);
     });
 
-  const multiIpAccounts = allAccounts.filter((a) => a.uniqueIpCount >= 2);
+  const multiIpAccounts = allAccounts.filter((a) => isMultiIpAccount(a.uniqueIpCount));
   const activeAccountsCount = allAccounts.filter((a) => a.loginCount > 0).length;
 
   return {
@@ -329,7 +335,7 @@ function renderIpBadgesHtml(ips: string[], highlightMulti: boolean): string {
 function renderMultiIpSectionHtml(multiIpAccounts: AccountLoginDigest[]): string {
   if (multiIpAccounts.length === 0) {
     return `<div style="margin-top:28px;padding:16px 20px;border-radius:12px;background-color:#ECFDF5;border:1px solid #A7F3D0;font-family:${EMAIL_FONT_STACK};font-size:14px;line-height:1.65;color:#065F46;">
-      <strong>多 IP 登入檢查：</strong>本週未發現同一帳號於多個 IP 登入的紀錄。
+      <strong>多 IP 登入檢查：</strong>本週未發現同一帳號使用超過 2 個不同 IP 登入的紀錄。
     </div>`;
   }
 
@@ -347,7 +353,7 @@ function renderMultiIpSectionHtml(multiIpAccounts: AccountLoginDigest[]): string
 
   return `<div style="margin-top:28px;">
     <div style="font-family:${EMAIL_FONT_STACK};font-size:16px;font-weight:700;color:#9A3412;margin-bottom:10px;">
-      多 IP 登入帳號明細（≥ 2 個不同 IP，共 ${multiIpAccounts.length} 個帳號）
+      多 IP 登入帳號明細（${MULTI_IP_RULE_LABEL}，共 ${multiIpAccounts.length} 個帳號）
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#FFF7ED;border:1px solid #FDBA74;border-radius:12px;border-collapse:separate;">
       <thead>
@@ -388,7 +394,7 @@ function renderAllAccountsSectionHtml(allAccounts: AccountLoginDigest[]): string
   const rowsHtml = allAccounts
     .map((acc) => {
       const forcedLabel = formatForcedParts(acc);
-      const isMulti = acc.uniqueIpCount >= 2;
+      const isMulti = isMultiIpAccount(acc.uniqueIpCount);
       return `<tr>
         <td valign="top" style="padding:11px 10px;border-top:1px solid #E9EDF5;font-family:${EMAIL_FONT_STACK};font-size:13.5px;line-height:1.5;">${renderAccountLabelHtml(acc)}</td>
         <td valign="top" align="right" style="padding:11px 8px;border-top:1px solid #E9EDF5;font-family:${EMAIL_FONT_STACK};font-size:13.5px;font-weight:600;color:#0F1B3D;white-space:nowrap;">${acc.loginCount}</td>
@@ -450,7 +456,7 @@ export function buildWeeklyLoginDigestEmail(
     { label: "活躍帳號數", value: `${summary.activeAccountsCount} 個` },
     {
       label: "多 IP 帳號",
-      value: `${summary.multiIpAccountsCount} 個（≥ 2 個不同 IP）`,
+      value: `${summary.multiIpAccountsCount} 個（${MULTI_IP_RULE_LABEL}）`,
     },
     {
       label: "強制登出統計",
@@ -480,14 +486,14 @@ export function buildWeeklyLoginDigestEmail(
     "",
     `總登入次數：${summary.totalLogins} 次`,
     `活躍帳號數：${summary.activeAccountsCount} 個`,
-    `多 IP 帳號（≥ 2 個不同 IP）：${summary.multiIpAccountsCount} 個`,
+    `多 IP 帳號（${MULTI_IP_RULE_LABEL}）：${summary.multiIpAccountsCount} 個`,
     `強制登出統計：${forcedSummaryValue}`,
     "",
-    "--- 多 IP 登入帳號明細（≥ 2 個不同 IP） ---",
+    `--- 多 IP 登入帳號明細（${MULTI_IP_RULE_LABEL}） ---`,
   ];
 
   if (summary.multiIpAccounts.length === 0) {
-    textLines.push("本週未發現同一帳號於多個 IP 登入的紀錄。");
+    textLines.push("本週未發現同一帳號使用超過 2 個不同 IP 登入的紀錄。");
   } else {
     for (const acc of summary.multiIpAccounts) {
       const identity = acc.email ? `${acc.name} <${acc.email}>` : acc.name;
