@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
-import { fetchPmsPitchings } from '@/lib/pmsPitchings';
-import { canonicalStaffNames } from '@/lib/staffDisplay';
+import { fetchPitchingPmOptions, fetchPmsPitchings } from '@/lib/pmsPitchings';
+import { canonicalStaffNames, matchesStaffFilter } from '@/lib/staffDisplay';
 
 type QuoteStaffSourceRow = {
   pitching?: {
@@ -62,7 +62,7 @@ export async function fetchQuoteStaffFilterOptions(): Promise<string[]> {
   inflight = (async () => {
     const { data, error } = await supabase
       .from('bwf_quote')
-      .select('submitter, bwf_pitching_id, project_data')
+      .select('submitter, bwf_pitching_id, project_manager:project_data->formData->>projectManager')
       .neq('status', '回收桶')
       .order('modified_date', { ascending: false, nullsFirst: false })
       .limit(500);
@@ -103,7 +103,7 @@ export async function fetchQuoteStaffFilterOptions(): Promise<string[]> {
 
     const quoteRows: QuoteStaffSourceRow[] = rows.map((row) => ({
       submitter: row.submitter,
-      project_data: row.project_data as QuoteStaffSourceRow['project_data'],
+      project_data: { formData: { projectManager: row.project_manager ?? undefined } },
       pitching: row.bwf_pitching_id
         ? pitchingById.get(row.bwf_pitching_id) ?? null
         : null,
@@ -119,6 +119,15 @@ export async function fetchQuoteStaffFilterOptions(): Promise<string[]> {
   } finally {
     inflight = null;
   }
+}
+
+/** Keep the quote list's dynamic staff options that PMS identifies as PMs. */
+export async function fetchQuotePmFilterOptions() {
+  const [quoteStaffNames, pmsPms] = await Promise.all([
+    fetchQuoteStaffFilterOptions(),
+    fetchPitchingPmOptions(),
+  ]);
+  return pmsPms.filter(({ name }) => matchesStaffFilter(quoteStaffNames, name));
 }
 
 export function clearQuoteStaffFilterOptionsCache(): void {

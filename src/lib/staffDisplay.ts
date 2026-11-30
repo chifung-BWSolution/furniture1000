@@ -43,8 +43,12 @@ export function matchesStaffFilter(
   names: Array<string | null | undefined>,
   filter: string,
 ): boolean {
-  const target = canonicalStaffName(filter).toLowerCase();
+  const filterName = filter.trim().toLowerCase();
+  const legacyDisplayName = Object.entries(STAFF_DISPLAY_ALIASES).find(
+    ([alias]) => alias.startsWith(`${filterName} `),
+  )?.[1];
+  const target = (legacyDisplayName ?? canonicalStaffName(filter)).toLowerCase();
   return canonicalStaffNames(names).some(
-    (name) => name.toLowerCase() === target,
+    (name) => name.toLowerCase() === filterName || name.toLowerCase() === target,
   );
 }

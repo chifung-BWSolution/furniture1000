@@ -14,6 +14,7 @@ import {
   type PmsPitchingListItem,
 } from '@/lib/pmsPitchings';
 import { AsanaLinkButton } from '@/components/dashboard/AsanaLinkButton';
+import { QuotePmFilter, type QuotePmOption } from '@/components/dashboard/QuotePmFilter';
 import {
   ListPageShell,
   ListRefreshButton,
@@ -76,18 +77,6 @@ interface QuotationListViewProps {
 
 const LARGE_AMOUNT_THRESHOLD = 50000;
 const PAGE_SIZE = 40;
-const QUOTE_PM_FILTER_OPTIONS = [
-  'Luca Shen',
-  'Mark Jiao',
-  'Michael Lee',
-  'Rachel Zhu',
-  'Winnie Zhu',
-  'Yanki Wu',
-];
-const LEGACY_QUOTE_PM_NAMES: Partial<Record<string, string>> = {
-  'Mark Jiao': 'Mark',
-  'Winnie Zhu': 'Winnie',
-};
 
 type SortKey =
   | 'created_date'
@@ -187,7 +176,7 @@ export function QuotationListView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [pitchingStatusFilter, setPitchingStatusFilter] = useState('__all__');
-  const [staffFilter, setStaffFilter] = useState('__all__');
+  const [staffFilter, setStaffFilter] = useState<QuotePmOption | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<QuoteListRow | null>(null);
   const [emailTarget, setEmailTarget] = useState<QuoteListRow | null>(null);
   const [requestsTarget, setRequestsTarget] = useState<QuoteListRow | null>(null);
@@ -423,18 +412,16 @@ export function QuotationListView({
       );
     }
 
-    if (staffFilter !== '__all__') {
-      const legacyName = LEGACY_QUOTE_PM_NAMES[staffFilter];
-      rows = rows.filter((q) => {
-        const names = [
+    if (staffFilter) {
+      rows = rows.filter((q) => matchesStaffFilter(
+        [
           q.pitching?.main_pm_name,
           q.pitching?.main_designer_name,
           q.project_data?.formData?.projectManager,
           q.submitter,
-        ];
-        return matchesStaffFilter(names, staffFilter)
-          || (legacyName !== undefined && matchesStaffFilter(names, legacyName));
-      });
+        ],
+        staffFilter.name,
+      ));
     }
 
     return rows;
@@ -570,7 +557,7 @@ export function QuotationListView({
   const emptyMessage = useMemo(() => {
     const parts: string[] = [];
     if (pitchingStatusFilter !== '__all__') parts.push(pitchingStatusFilter);
-    if (staffFilter !== '__all__') parts.push(staffFilter);
+    if (staffFilter) parts.push(staffFilter.name);
     if (parts.length > 0 && searchQuery.trim()) {
       return `找不到「${parts.join(' · ')}」且符合「${searchQuery.trim()}」的報價`;
     }
@@ -620,22 +607,11 @@ export function QuotationListView({
                 ))}
               </SelectContent>
             </Select>
-            <Select value={staffFilter} onValueChange={setStaffFilter}>
-              <SelectTrigger
-                className="h-10 w-[168px] shrink-0 rounded-xl border-border bg-card font-body text-sm shadow-sm"
-                aria-label="篩選主要 PM"
-              >
-                <SelectValue placeholder="主要PM" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">全部 PM</SelectItem>
-                {QUOTE_PM_FILTER_OPTIONS.map((name) => (
-                  <SelectItem key={name} value={name}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <QuotePmFilter
+              value={staffFilter}
+              onChange={setStaffFilter}
+              className="h-10 w-[168px] shrink-0 rounded-xl border-border bg-card font-body text-sm shadow-sm"
+            />
           </>
         }
         searchActions={
@@ -675,7 +651,7 @@ export function QuotationListView({
                   {hasMore &&
                   !isLoadingMore &&
                   !isEnriching &&
-                  (pitchingStatusFilter !== '__all__' || staffFilter !== '__all__')
+                  (pitchingStatusFilter !== '__all__' || staffFilter)
                     ? ' · 狀態／PM 篩選僅套用目前頁面'
                     : ''}
                 </span>

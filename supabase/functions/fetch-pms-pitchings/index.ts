@@ -386,13 +386,16 @@ Deno.serve(async (req: Request) => {
     if (body.action === "pitching_pm_options") {
       const { data, error } = await pmsAdmin
         .from("staff")
-        .select("id, name, pitchings:bwf_pitchings!fk_bwf_pitchings_main_pm_id!inner(id)")
+        .select("id, name, status, team:team_types!fk_staff_n_team_type_id(is_bwf)")
+        .eq("position", "PM")
         .order("name")
-        .order("id")
-        .limit(1, { referencedTable: "pitchings" });
+        .order("id");
       if (error) throw new Error(`Pitching PM options failed: ${error.message}`);
       return jsonResponse({
-        options: (data ?? []).map(({ id, name }) => ({ id, name })),
+        // Historical BWF quotes may still reference a PM marked inactive in PMS.
+        options: (data ?? [])
+          .filter(({ status, team }) => status === "Active" || team?.is_bwf === true)
+          .map(({ id, name }) => ({ id, name })),
       });
     }
 
