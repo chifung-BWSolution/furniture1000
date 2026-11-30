@@ -44,7 +44,6 @@ import {
   matchesStaffFilter,
   staffDisplayLabel,
 } from '@/lib/staffDisplay';
-import { collectStaffNamesFromQuoteRows } from '@/lib/quoteStaffOptions';
 import { compareQuoteVersion, displayQuoteVersion } from '@/lib/quoteVersions';
 import { formatClientIndustryLabel } from '@/lib/clientIndustryDisplay';
 import { normalizeQuoteDateInput } from '@/lib/quotationLocale';
@@ -77,6 +76,18 @@ interface QuotationListViewProps {
 
 const LARGE_AMOUNT_THRESHOLD = 50000;
 const PAGE_SIZE = 40;
+const QUOTE_PM_FILTER_OPTIONS = [
+  'Luca Shen',
+  'Mark Jiao',
+  'Michael Lee',
+  'Rachel Zhu',
+  'Winnie Zhu',
+  'Yanki Wu',
+];
+const LEGACY_QUOTE_PM_NAMES: Partial<Record<string, string>> = {
+  'Mark Jiao': 'Mark',
+  'Winnie Zhu': 'Winnie',
+};
 
 type SortKey =
   | 'created_date'
@@ -381,11 +392,6 @@ export function QuotationListView({
     }
   };
 
-  const staffFilterOptions = useMemo(
-    () => collectStaffNamesFromQuoteRows(quotes),
-    [quotes],
-  );
-
   const quoteGroups = useMemo(() => groupQuoteVersions(quotes), [quotes]);
 
   const pitchingStatusFilterOptions = useMemo(() => {
@@ -418,17 +424,17 @@ export function QuotationListView({
     }
 
     if (staffFilter !== '__all__') {
-      rows = rows.filter((q) =>
-        matchesStaffFilter(
-          [
-            q.pitching?.main_pm_name,
-            q.pitching?.main_designer_name,
-            q.project_data?.formData?.projectManager,
-            q.submitter,
-          ],
-          staffFilter,
-        ),
-      );
+      const legacyName = LEGACY_QUOTE_PM_NAMES[staffFilter];
+      rows = rows.filter((q) => {
+        const names = [
+          q.pitching?.main_pm_name,
+          q.pitching?.main_designer_name,
+          q.project_data?.formData?.projectManager,
+          q.submitter,
+        ];
+        return matchesStaffFilter(names, staffFilter)
+          || (legacyName !== undefined && matchesStaffFilter(names, legacyName));
+      });
     }
 
     return rows;
@@ -623,7 +629,7 @@ export function QuotationListView({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">全部 PM</SelectItem>
-                {staffFilterOptions.map((name) => (
+                {QUOTE_PM_FILTER_OPTIONS.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
                   </SelectItem>
