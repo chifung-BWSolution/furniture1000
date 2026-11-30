@@ -218,6 +218,7 @@ Deno.serve(async (req: Request) => {
     texts?: unknown;
     customer_id?: string;
     search?: string;
+    main_pm_id?: string;
     limit?: number;
     offset?: number;
     ids?: string[];
@@ -382,6 +383,19 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(await fetchPresentationLookup(pmsAdmin, body));
     }
 
+    if (body.action === "pitching_pm_options") {
+      const { data, error } = await pmsAdmin
+        .from("staff")
+        .select("id, name, pitchings:bwf_pitchings!fk_bwf_pitchings_main_pm_id!inner(id)")
+        .order("name")
+        .order("id")
+        .limit(1, { referencedTable: "pitchings" });
+      if (error) throw new Error(`Pitching PM options failed: ${error.message}`);
+      return jsonResponse({
+        options: (data ?? []).map(({ id, name }) => ({ id, name })),
+      });
+    }
+
     let query = pmsAdmin
       .from("bwf_pitchings")
       .select(
@@ -389,6 +403,10 @@ Deno.serve(async (req: Request) => {
       )
       .order("enquiry_date", { ascending: false, nullsFirst: false })
       .order("id", { ascending: true });
+
+    if (body.main_pm_id) {
+      query = query.eq("main_pm_id", body.main_pm_id);
+    }
 
     if (idList.length > 0) {
       query = query.in("id", idList.slice(0, MAX_LIMIT));

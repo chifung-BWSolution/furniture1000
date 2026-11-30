@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  fetchPitchingPmOptions,
   fetchPmsPitchings,
   pitchingDisplayTitle,
   type PmsPitchingListItem,
@@ -9,6 +10,7 @@ import {
 import { AsanaLinkButton } from '@/components/dashboard/AsanaLinkButton';
 import { overlayPitchingFinancialsFromQuotes } from '@/lib/quotePitchingFinancials';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   ListPageShell,
   ListTableCard,
@@ -69,6 +71,9 @@ function staffLabel(item: PmsPitchingListItem): string {
  */
 export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitchingGateProps) {
   const [search, setSearch] = useState('');
+  const [mainPmId, setMainPmId] = useState('all');
+  const [pmOptions, setPmOptions] = useState<Awaited<ReturnType<typeof fetchPitchingPmOptions>>>([]);
+  const [pmOptionsStatus, setPmOptionsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [items, setItems] = useState<PmsPitchingListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -87,6 +92,20 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
 
   useEffect(() => {
     let cancelled = false;
+    fetchPitchingPmOptions()
+      .then((options) => {
+        if (cancelled) return;
+        setPmOptions(options);
+        setPmOptionsStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setPmOptionsStatus('error');
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     const generation = ++requestGenerationRef.current;
     scrollContainerRef.current?.scrollTo({ top: 0 });
     setLoading(true);
@@ -94,20 +113,24 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
     setHasMore(true);
     setLoadError(null);
     const timer = window.setTimeout(async () => {
-      const rows = await fetchPmsPitchings({
-        search,
-        limit: PITCHING_PAGE_SIZE,
-        offset: (currentPage - 1) * PITCHING_PAGE_SIZE,
-      });
-      if (cancelled || generation !== requestGenerationRef.current) return;
-      // Prefer Contract Sum / GP from the latest Furniture quote when present.
-      const withQuoteFinancials = await overlayPitchingFinancialsFromQuotes(rows);
-      if (cancelled || generation !== requestGenerationRef.current) return;
-      setItems(withQuoteFinancials);
-      setLoading(false);
-      setHasMore(rows.length === PITCHING_PAGE_SIZE);
-      if (rows.length === 0 && !search.trim()) {
-        setLoadError('未能載入 PMS Pitching 列表');
+      try {
+        const rows = await fetchPmsPitchings({
+          search,
+          mainPmId: mainPmId === 'all' ? undefined : mainPmId,
+          limit: PITCHING_PAGE_SIZE + 1,
+          offset: (currentPage - 1) * PITCHING_PAGE_SIZE,
+          throwOnError: true,
+        });
+        if (cancelled || generation !== requestGenerationRef.current) return;
+        // Prefer Contract Sum / GP from the latest Furniture quote when present.
+        const withQuoteFinancials = await overlayPitchingFinancialsFromQuotes(rows.slice(0, PITCHING_PAGE_SIZE));
+        if (cancelled || generation !== requestGenerationRef.current) return;
+        setItems(withQuoteFinancials);
+        setHasMore(rows.length > PITCHING_PAGE_SIZE);
+      } catch {
+        if (!cancelled) setLoadError('未能載入 PMS Pitching 列表');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }, search.trim() ? 250 : 0);
 
@@ -115,7 +138,7 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [search, currentPage]);
+  }, [search, mainPmId, currentPage]);
 
   const sortedItems = useMemo(() => {
     const rows = [...items];
@@ -209,6 +232,26 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
       }}
       searchPlaceholder="搜尋 pitching code / 客戶名稱 / 提案名稱…"
       searchInputRef={inputRef}
+      searchActions={
+        <Select
+          value={pmOptionsStatus === 'ready' ? mainPmId : ''}
+          disabled={pmOptionsStatus !== 'ready'}
+          onValueChange={(value) => {
+            setMainPmId(value);
+            setCurrentPage(1);
+          }}
+        >
+          <SelectTrigger aria-label="主要 PM 篩選" className="h-10 w-36 shrink-0 rounded-xl bg-card sm:w-44">
+            <SelectValue placeholder={pmOptionsStatus === 'error' ? '未能載入 PM' : '載入 PM…'} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">所有主要 PM</SelectItem>
+            {pmOptions.map(({ id, name }) => (
+              <SelectItem key={id} value={id}>{name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
       scrollContainerRef={scrollContainerRef}
     >
       <ListTableCard
@@ -256,8 +299,8 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
               colSpan={11}
               message={
                 loadError ||
-                (search.trim()
-                  ? `找不到「${search.trim()}」`
+                (search.trim() || mainPmId !== 'all'
+                  ? '找不到符合篩選條件的 Pitching'
                   : '暫無 Pitching 資料')
               }
             />
@@ -392,12 +435,12 @@ export function PmsPitchingGate({ onSelect, title, subtitle, rowHint }: PmsPitch
           )}
         </tbody>
       </ListTableCard>
-      {!loading && items.length > 0 ? (
+      {!loading && (items.length > 0 || currentPage > 1) ? (
         <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-3 text-xs text-muted-foreground">
           <span>第 {currentPage} 頁</span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setCurrentPage((page) => page - 1)}>上一頁</Button>
-            <Button variant="outline" size="sm" disabled={!hasMore} onClick={() => setCurrentPage((page) => page + 1)}>下一頁</Button>
+            <Button variant="outline" size="sm" disabled={!!loadError || !hasMore} onClick={() => setCurrentPage((page) => page + 1)}>下一頁</Button>
           </div>
         </div>
       ) : null}

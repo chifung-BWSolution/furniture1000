@@ -30,6 +30,7 @@ export interface PmsPitchingListItem {
 }
 
 const EDGE_MAX = 150;
+const PITCHINGS_EDGE = 'supabase-functions-fetch-pms-pitchings';
 /** Match EDGE_MAX so a full page arrives per hop; parallel waves bound CN/VPN latency. */
 const FETCH_CHUNK = 150;
 /** Max in-flight edge calls when chunking ids/codes (CN/VPN friendly). */
@@ -93,6 +94,7 @@ function splitCachedCodes(codes: string[]): {
 
 function listCacheKey(options: {
   search: string;
+  mainPmId: string;
   limit: number;
   offset: number;
   ids: string[];
@@ -100,6 +102,7 @@ function listCacheKey(options: {
 }): string {
   return JSON.stringify({
     search: options.search,
+    mainPmId: options.mainPmId,
     limit: options.limit,
     offset: options.offset,
     ids: [...options.ids].sort(),
@@ -190,6 +193,8 @@ function mapPitchingRows(items: unknown[]): PmsPitchingListItem[] {
  */
 export async function fetchPmsPitchings(options?: {
   search?: string;
+  mainPmId?: string;
+  throwOnError?: boolean;
   limit?: number;
   offset?: number;
   ids?: string[];
@@ -202,6 +207,7 @@ export async function fetchPmsPitchings(options?: {
       ...new Set((options?.codes || []).map((code) => code.trim()).filter(Boolean)),
     ];
     const search = options?.search?.trim() || '';
+    const mainPmId = ids.length === 0 && codes.length === 0 ? options?.mainPmId ?? '' : '';
     const offset = Math.max(0, Math.floor(options?.offset ?? 0));
     const limit =
       options?.limit ??
@@ -229,7 +235,7 @@ export async function fetchPmsPitchings(options?: {
       }
     }
 
-    const key = listCacheKey({ search, limit, offset, ids, codes });
+    const key = listCacheKey({ search, mainPmId, limit, offset, ids, codes });
     const cachedList = listCache.get(key);
     if (cachedList && isFresh(cachedList.at)) return cachedList.items;
 
@@ -262,10 +268,11 @@ export async function fetchPmsPitchings(options?: {
     }
 
     const { data, error } = await supabase.functions.invoke(
-      'supabase-functions-fetch-pms-pitchings',
+      PITCHINGS_EDGE,
       {
         body: {
           search,
+          ...(mainPmId ? { main_pm_id: mainPmId } : {}),
           limit: Math.min(limit, EDGE_MAX),
           ...(ids.length === 0 && codes.length === 0 && offset > 0 ? { offset } : {}),
           ...(ids.length > 0 ? { ids } : {}),
@@ -274,20 +281,16 @@ export async function fetchPmsPitchings(options?: {
       },
     );
 
-    if (error) {
-      console.warn('[fetchPmsPitchings]', error.message);
-      return [];
-    }
-    if (data?.error) {
-      console.warn('[fetchPmsPitchings]', data.error);
-      return [];
-    }
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
 
     // Older deployed aliases ignore offset. Fall back to a bounded cumulative
     // request so the picker can still page while the active Edge slug updates.
     if (offset > 0 && Number(data?.offset) !== offset) {
       const cumulative = await fetchPmsPitchings({
         search,
+        mainPmId,
+        throwOnError: options?.throwOnError,
         limit: Math.min(offset + limit, EDGE_MAX),
         offset: 0,
       });
@@ -302,8 +305,20 @@ export async function fetchPmsPitchings(options?: {
     return items;
   } catch (err) {
     console.warn('[fetchPmsPitchings] invoke failed:', err);
+    if (options?.throwOnError) throw err;
     return [];
   }
+}
+
+export async function fetchPitchingPmOptions(): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await supabase.functions.invoke<{
+    options: { id: string; name: string | null }[];
+  }>(PITCHINGS_EDGE, {
+    body: { action: 'pitching_pm_options' },
+  });
+  if (error) throw error;
+  if (!Array.isArray(data?.options)) throw new Error('Missing pitching PM options');
+  return data.options.map(({ id, name }) => ({ id, name: name?.trim() || id }));
 }
 
 /** Pitchings whose code, name, or customer matches a quote-list search. */
