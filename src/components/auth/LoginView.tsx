@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FdsLogo } from '@/components/brand/FdsLogo';
 import { supabase } from '@/lib/supabase';
 import { consumeForcedLogoutReason } from '@/lib/fdsSession';
-import { getQuickLoginCredentials, isDevelopQuickLoginBuild } from '@/lib/quick-login';
+import { getQuickLoginCredentials, isQuickLoginMode } from '@/lib/quick-login';
 
 const PMS_SSO_START_URL = import.meta.env.VITE_PMS_SSO_START_URL?.trim() || '';
 
@@ -19,7 +19,7 @@ function getPmsOrigin(): string | null {
 }
 
 export function LoginView() {
-  const useQuickLogin = isDevelopQuickLoginBuild();
+  const useQuickLogin = isQuickLoginMode();
   const quickLogin = getQuickLoginCredentials();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function LoginView() {
       password: quickLogin.password,
     });
     if (error) {
-      toast.error('預覽帳戶登入失敗', { description: '請檢查 develop 的 Preview Credential。' });
+      toast.error('一鍵登入失敗', { description: '請確認帳號及密碼適用於目前連接的 Supabase 專案。' });
       setBusy(false);
     }
   };
@@ -98,7 +98,7 @@ export function LoginView() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {useQuickLogin
-              ? '開發預覽請使用一鍵登入'
+              ? '請使用一鍵登入以存取傢俬設計管理平台'
               : '請使用 PMS 帳號登入以存取傢俬設計管理平台'}
           </p>
         </div>

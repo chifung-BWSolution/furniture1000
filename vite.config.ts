@@ -40,9 +40,8 @@ export function resolveSupabasePublicEnv(input: {
   };
 }
 
-/** One-click login is baked in only for the develop branch. main always gets empty values. */
 export function resolveQuickLoginConfig(input: {
-  gitBranch: string;
+  allowed: boolean;
   enabled: string | undefined;
   email: string | undefined;
   password: string | undefined;
@@ -51,7 +50,7 @@ export function resolveQuickLoginConfig(input: {
   const password = String(input.password || "");
   const enabledFlag = String(input.enabled || "").trim().toLowerCase();
   const enabledOn = enabledFlag === "true" || enabledFlag === "1" || enabledFlag === "yes";
-  const active = input.gitBranch === "develop" && enabledOn && Boolean(email) && Boolean(password);
+  const active = input.allowed && enabledOn && Boolean(email) && Boolean(password);
   return {
     enabled: active ? "true" : "false",
     email: active ? email : "",
@@ -166,7 +165,7 @@ function versionJsonPlugin(buildId: string, opts?: { writePublic?: boolean }): P
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const supabasePublic = resolveSupabasePublicEnv({
     supabaseUrl: process.env.SUPABASE_URL ?? env.SUPABASE_URL,
@@ -184,13 +183,16 @@ export default defineConfig(({ command, mode }) => {
       "Missing SUPABASE_URL (or VITE_SUPABASE_URL) for this Vercel build. Preview builds cannot read Production-only or Sensitive variables.",
     );
   }
-  const loginMethod = currentGitBranch() === "develop" ? "quick" : "sso";
+  const develop = currentGitBranch() === "develop";
+  const localDev = command === "serve" && !isPreview && !process.env.VERCEL && !process.env.CI;
+  const exposeLocalQuickLogin = localDev && process.env.TEMPO !== "true";
   const quickLogin = resolveQuickLoginConfig({
-    gitBranch: currentGitBranch(),
+    allowed: develop || exposeLocalQuickLogin,
     enabled: process.env.VITE_ENABLE_QUICK_LOGIN ?? env.VITE_ENABLE_QUICK_LOGIN,
     email: process.env.VITE_QUICK_LOGIN_EMAIL ?? env.VITE_QUICK_LOGIN_EMAIL,
     password: process.env.VITE_QUICK_LOGIN_PASSWORD ?? env.VITE_QUICK_LOGIN_PASSWORD,
   });
+  const loginMethod = develop || quickLogin.enabled === "true" ? "quick" : "sso";
 
   return {
   base:
@@ -241,6 +243,16 @@ export default defineConfig(({ command, mode }) => {
     exclude: ["framer-motion"],
   },
   plugins: [
+    {
+      name: "fds-local-quick-login",
+      configResolved(config) {
+        if (develop || !exposeLocalQuickLogin || quickLogin.enabled !== "true") return;
+        const { host } = config.server;
+        if (host !== "127.0.0.1" && host !== "::1") {
+          throw new Error("Local quick login requires a loopback host (127.0.0.1 or ::1).");
+        }
+      },
+    },
     react(),
     prdMtimePlugin(),
     versionJsonPlugin(appBuildId, { writePublic: command !== "serve" }),
