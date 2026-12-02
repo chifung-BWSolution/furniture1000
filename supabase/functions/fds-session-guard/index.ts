@@ -17,16 +17,17 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+function normalizeIpAddress(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 128);
+}
+
+// The hosted gateway sets cf-connecting-ip. Forwarding headers supplied by
+// clients must not qualify a session for a trusted-network exemption.
 function extractClientIp(headers: Headers): string | null {
-  const cfIp = headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp.slice(0, 128);
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first.slice(0, 128);
-  }
-  const realIp = headers.get("x-real-ip")?.trim();
-  return realIp ? realIp.slice(0, 128) : null;
+  return normalizeIpAddress(headers.get("cf-connecting-ip"));
 }
 
 function authSessionIdFromAccessToken(token: string): string | null {
