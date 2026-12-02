@@ -61,7 +61,18 @@ export type BwfQuoteItemInput = QuoteItemImageFields & {
   colorTags?: string[];
   materialTags?: string[];
   tagsLocked?: boolean;
-};
+  /** Internal seller note. Never printed on the customer quotation. */
+  staffRemark?: string;
+  /** Qianniu-style flag. Null is the gray (unset) flag. */
+  staffRemarkFlag?: StaffRemarkFlag | null;
+}
+
+export const STAFF_REMARK_FLAGS = ['red', 'yellow', 'green', 'blue', 'purple'] as const;
+export type StaffRemarkFlag = (typeof STAFF_REMARK_FLAGS)[number];
+
+export function normalizeStaffRemarkFlag(value: unknown): StaffRemarkFlag | null {
+  return STAFF_REMARK_FLAGS.includes(value as StaffRemarkFlag) ? (value as StaffRemarkFlag) : null;
+}
 
 export type BwfQuoteItemRow = {
   id: string;
@@ -100,6 +111,8 @@ export type BwfQuoteItemRow = {
   color_tags?: string[] | null;
   material_tags?: string[] | null;
   tags_locked?: boolean | null;
+  staff_remark?: string | null;
+  staff_remark_flag?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
 };
@@ -157,6 +170,8 @@ export function mapRowToItem(row: BwfQuoteItemRow): BwfQuoteItemInput {
     colorTags: (row.color_tags || []).map((tag) => tag.trim()).filter(Boolean),
     materialTags: (row.material_tags || []).map((tag) => tag.trim()).filter(Boolean),
     tagsLocked: Boolean(row.tags_locked),
+    staffRemark: row.staff_remark || undefined,
+    staffRemarkFlag: normalizeStaffRemarkFlag(row.staff_remark_flag),
   };
 }
 
@@ -196,6 +211,8 @@ export function mapItemToRow(
     sku,
     productId,
     productCategoryId,
+    staffRemark,
+    staffRemarkFlag,
   } = item;
 
   return {
@@ -229,6 +246,12 @@ export function mapItemToRow(
     sku: sku?.trim() || null,
     product_id: productId?.trim() || null,
     product_category_id: productCategoryId?.trim() || null,
+    ...('staffRemark' in item || 'staffRemarkFlag' in item
+      ? {
+          staff_remark: staffRemark?.trim() || null,
+          staff_remark_flag: normalizeStaffRemarkFlag(staffRemarkFlag),
+        }
+      : {}),
   };
 }
 
@@ -275,6 +298,36 @@ export async function replaceQuoteItems(
     p_items: payload,
   });
   if (error) throw error;
+}
+
+/** Update one line's internal flag and note without rewriting the quote. */
+export async function saveQuoteItemStaffRemark(input: {
+  quoteUuid: string;
+  itemId: string;
+  staffRemark: string;
+  staffRemarkFlag: StaffRemarkFlag | null;
+}): Promise<void> {
+  const patch = {
+    staff_remark: input.staffRemark.trim() || null,
+    staff_remark_flag: input.staffRemarkFlag,
+  };
+  const byClient = await supabase
+    .from('bwf_quote_item')
+    .update(patch)
+    .eq('quote_uuid', input.quoteUuid)
+    .eq('client_item_id', input.itemId)
+    .select('id');
+  if (byClient.error) throw byClient.error;
+  if ((byClient.data ?? []).length > 0) return;
+
+  const byRow = await supabase
+    .from('bwf_quote_item')
+    .update(patch)
+    .eq('quote_uuid', input.quoteUuid)
+    .eq('id', input.itemId)
+    .select('id');
+  if (byRow.error) throw byRow.error;
+  if ((byRow.data ?? []).length === 0) throw new Error('找不到這筆報價項目');
 }
 
 /** Upload any base64 image fields on items to Storage before DB write. */

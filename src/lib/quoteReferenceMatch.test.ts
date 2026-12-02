@@ -15,6 +15,7 @@ function candidate(patch: Partial<QuoteReferenceCandidate> = {}): QuoteReference
     quoteId: 'BWF-1',
     version: 'v1',
     totalAmount: 30_000,
+    totalHkdCost: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     pitchingId: 'p1',
     industries: ['金融服務業 - Financial Services'],

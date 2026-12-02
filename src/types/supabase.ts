@@ -309,6 +309,8 @@ export type Database = {
           remarks: string | null
           remarks_image: string | null
           sku: string | null
+          staff_remark: string | null
+          staff_remark_flag: string | null
           sort_order: number
           unit: string | null
           unit_price: number
@@ -344,6 +346,8 @@ export type Database = {
           remarks?: string | null
           remarks_image?: string | null
           sku?: string | null
+          staff_remark?: string | null
+          staff_remark_flag?: string | null
           sort_order?: number
           unit?: string | null
           unit_price?: number
@@ -379,6 +383,8 @@ export type Database = {
           remarks?: string | null
           remarks_image?: string | null
           sku?: string | null
+          staff_remark?: string | null
+          staff_remark_flag?: string | null
           sort_order?: number
           unit?: string | null
           unit_price?: number

@@ -61,9 +61,13 @@ export interface QuoteReferenceCandidate {
   quoteId: string;
   version: string | null;
   totalAmount: number | null;
+  /** Billable HKD cost (ceil unit cost × qty). Null when no line has a cost. */
+  totalHkdCost: number | null;
   createdAt: string | null;
   pitchingId: string | null;
   projectName?: string | null;
+  /** PMS customer display name. Separate from 客戶類型. */
+  customerName?: string | null;
   industries: string[];
   scopes: string[];
   grades: string[];
