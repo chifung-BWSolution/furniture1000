@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Flag, ImagePlus, Info, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, Copy, Flag, ImagePlus, Info, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -934,6 +934,24 @@ export function QuoteReferenceSetup({
     void searchWithFile(file);
   }
 
+  function handleImageDragOver(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDragActive(true);
+  }
+
+  function handleImageDragLeave(event: DragEvent<HTMLElement>) {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setDragActive(false);
+  }
+
+  function handleImageDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    chooseImageFile(event.dataTransfer.files?.[0]);
+  }
+
   async function runMatch() {
     if (!canMatch) return;
     if (imageEnabled && imageFile) {
@@ -1072,69 +1090,101 @@ export function QuoteReferenceSetup({
             <div className="grid grid-cols-2 gap-3">
               {imageEnabled && (
                 <div className="col-span-full">
-                  <div
-                    className={cn('rounded-lg border border-dashed p-3', dragActive ? 'border-primary bg-primary/5' : 'border-border')}
-                    onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
-                    onDragLeave={() => setDragActive(false)}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      setDragActive(false);
-                      chooseImageFile(event.dataTransfer.files?.[0]);
-                    }}
-                  >
-                    {imageFile && previewUrl ? (
-                      <div className="flex items-center gap-2">
-                        <LoadingImage src={previewUrl} alt="" className="h-12 w-12 shrink-0 rounded" />
+                  <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
+                    <ImagePlus className="size-3.5 text-primary" aria-hidden="true" />
+                    以圖搜尋
+                  </h3>
+                  <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">上傳圖片，找出外觀相近的報價</p>
+
+                  {!imageFile ? (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={handleImageDragOver}
+                      onDragLeave={handleImageDragLeave}
+                      onDrop={handleImageDrop}
+                      className={cn(
+                        'mt-2 flex w-full items-center gap-2.5 rounded-lg border border-dashed px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                        dragActive ? 'border-primary bg-primary/10' : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/5',
+                      )}
+                    >
+                      <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                        <ImagePlus className="size-[18px]" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium leading-tight text-primary">選擇圖片</span>
+                        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
+                          {dragActive ? '放開即可開始搜尋' : '或拖入、貼上圖片'}
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <div
+                      className={cn(
+                        'mt-2 rounded-lg border border-dashed px-2.5 py-2 transition-colors',
+                        dragActive ? 'border-primary bg-primary/10' : 'border-border bg-muted/30',
+                      )}
+                      onDragOver={handleImageDragOver}
+                      onDragLeave={handleImageDragLeave}
+                      onDrop={handleImageDrop}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {previewUrl ? (
+                          <LoadingImage src={previewUrl} alt="" className="size-10 shrink-0 rounded-md border" />
+                        ) : (
+                          <span className="size-10 shrink-0 rounded-md border bg-muted" aria-hidden="true" />
+                        )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-medium" title={imageFile.name}>{imageFile.name}</p>
-                          <p className="text-[11px] leading-4 text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <p className="min-w-0 flex-1 truncate text-xs font-medium" title={imageFile.name}>{imageFile.name}</p>
+                            <Button type="button" size="icon" variant="ghost" className="size-6 shrink-0 text-muted-foreground hover:text-destructive" aria-label="移除圖片" onClick={clearImage}>
+                              <X className="size-3.5" />
+                            </Button>
+                          </div>
+                          <p className="mt-0.5 flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" aria-live="polite">
+                            {imageBusy && <Loader2 className="size-3 shrink-0 animate-spin text-primary" aria-hidden="true" />}
                             {imageBusy
                               ? (phase === 'compressing' ? '正在處理圖片…' : phase === 'searching' ? '正在搜尋…' : '正在分析圖片…')
-                              : `${imageStatus ? `已索引 ${imageStatus.ready.toLocaleString('zh-Hant')}/${imageStatus.total.toLocaleString('zh-Hant')}` : '已選圖片'}${phase === 'done' && results ? ` · 相似款 ${results.length} 份` : ''}`}
+                              : phase === 'done' && results ? `找到 ${results.length} 份相似報價` : '已選圖片'}
                           </p>
                         </div>
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label="清除圖片" onClick={clearImage}>
-                          <X className="h-4 w-4" />
-                        </Button>
                       </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="flex items-start gap-2">
-                          <ImagePlus className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium">以圖搜尋</p>
-                            <p className="text-xs text-muted-foreground">上傳圖片，找出外觀接近的過往報價</p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-xs text-muted-foreground">拖入、貼上，或</p>
-                          <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => fileInputRef.current?.click()}>選擇圖片</Button>
-                        </div>
-                      </div>
-                    )}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="sr-only"
-                      accept="image/jpeg,image/png,image/webp"
-                      capture="environment"
-                      onChange={(event) => {
-                        chooseImageFile(event.target.files?.[0]);
-                        event.target.value = '';
-                      }}
-                    />
-                    {imageError && <p role="alert" className="mt-2 text-xs text-destructive">{imageError}</p>}
-                    {imageStatus && imageStatus.ready < imageStatus.total && (
-                      <p className="mt-2 text-[11px] text-muted-foreground">
-                        圖片索引 {imageStatus.ready.toLocaleString('zh-Hant')} / {imageStatus.total.toLocaleString('zh-Hant')}
-                      </p>
-                    )}
-                    {imageStatus?.canManage && (
-                      <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" disabled={enqueuing} onClick={() => void rebuildImageIndex()}>
-                        {enqueuing ? '排入中…' : '立即補建'}
-                      </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="sr-only"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={(event) => {
+                      chooseImageFile(event.target.files?.[0]);
+                      event.target.value = '';
+                    }}
+                  />
+
+                  {imageError && (
+                    <p role="alert" className="mt-1.5 flex items-start gap-1 text-[11px] leading-4 text-destructive">
+                      <AlertCircle className="mt-px size-3 shrink-0" aria-hidden="true" />
+                      {imageError}
+                    </p>
+                  )}
+
+                  {imageStatus?.canManage && imageStatus.ready < imageStatus.total && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
+                      <span>圖片索引 {imageStatus.ready.toLocaleString('zh-Hant')} / {imageStatus.total.toLocaleString('zh-Hant')}</span>
+                      <button
+                        type="button"
+                        className="-my-1 shrink-0 py-1 font-medium text-primary hover:underline disabled:opacity-50"
+                        disabled={enqueuing}
+                        aria-label="補建圖片索引"
+                        onClick={() => void rebuildImageIndex()}
+                      >
+                        {enqueuing ? '排入中…' : '補建'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="col-span-full min-w-0 space-y-4 border-b pb-3">
@@ -1151,9 +1201,15 @@ export function QuoteReferenceSetup({
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button type="button" variant="ghost" className="h-10 shrink-0 gap-1.5 bg-primary/10 px-2.5 text-primary hover:bg-primary/15 hover:text-primary" onClick={addCategoryFilter}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="size-10 shrink-0 p-0 hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                      aria-label="新增組別"
+                      title="新增組別"
+                      onClick={addCategoryFilter}
+                    >
                       <Plus aria-hidden="true" />
-                      新增組別
                     </Button>
                   </div>
                 </div>
