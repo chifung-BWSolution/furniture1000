@@ -155,3 +155,12 @@ verify_jwt = false
 [functions.supabase-functions-invite-supplier]
 verify_jwt = false
 entrypoint = "./functions/invite-supplier/index.ts"
+
+# 報價參考分析 › 以圖搜尋。瀏覽器先呼叫帶前綴的 slug；pg_cron 呼叫無前綴 slug。
+# 搜尋在函式內驗使用者 JWT，索引用 x-worker-secret，閘道不驗 JWT。
+[functions.quote-reference-image]
+verify_jwt = false
+
+[functions.supabase-functions-quote-reference-image]
+verify_jwt = false
+entrypoint = "./functions/quote-reference-image/index.ts"

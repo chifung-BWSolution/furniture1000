@@ -1,5 +1,6 @@
 param(
-  [string]$ProjectRef = 'riaubhtruisbwdlwjzur'
+  [string]$ProjectRef = 'riaubhtruisbwdlwjzur',
+  [string]$Only = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,10 @@ function Deploy-Function {
     [string]$Name,
     [string[]]$ExtraFiles = @()
   )
+
+  if ($script:Only -and $Slug -ne $script:Only -and $Name -ne $script:Only -and "supabase-functions-$Name" -ne $script:Only) {
+    return
+  }
 
   $metaPath = Join-Path $tmpdir "$Name-meta.json"
   $metaJson = '{"name":"' + $Name + '","entrypoint_path":"index.ts","verify_jwt":false}'
@@ -193,5 +198,15 @@ Deploy-Function `
   -Slug 'skp-worker-agent' `
   -FilePath (Join-Path $root 'supabase\functions\skp-worker-agent\index.ts') `
   -Name 'skp-worker-agent'
+
+Deploy-Function `
+  -Slug 'supabase-functions-quote-reference-image' `
+  -FilePath (Join-Path $root 'supabase\functions\quote-reference-image\index.ts') `
+  -Name 'quote-reference-image'
+
+Deploy-Function `
+  -Slug 'quote-reference-image' `
+  -FilePath (Join-Path $root 'supabase\functions\quote-reference-image\index.ts') `
+  -Name 'quote-reference-image'
 
 Write-Host 'All functions deployed successfully.'

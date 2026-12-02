@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Info, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Flag, ImagePlus, Info, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { Label } from '@/components/ui/label';
 import { LoadingImage } from '@/components/ui/loading-image';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -18,17 +20,36 @@ import {
 import { fetchPmsPitchings } from '@/lib/pmsPitchings';
 import { loadQuoteReferenceCandidates } from '@/lib/quoteReferenceIndex';
 import {
+  enqueueMissingQuoteImages,
+  fetchQuoteImageSearchStatus,
+  hashQuoteImageFile,
+  isLowVisualConfidence,
+  matchByStoredVector,
+  mergeImageHits,
+  MIN_VISUAL_SIMILARITY,
+  QuoteImageSearchError,
+  searchQuoteReferencesByImage,
+  visualPercent,
+  type ImageQuoteHit,
+  type QuoteImageSearchStatus,
+  type QuoteReferenceResult,
+} from '@/lib/quoteReferenceImage';
+import {
   matchQuoteReferences,
   QUOTE_AMOUNT_BANDS,
   QUOTE_REFERENCE_GRADES,
   type QuoteReferenceCandidate,
-  type QuoteReferenceMatch,
+  type QuoteReferenceQuery,
   type QuoteReferenceTagTone,
 } from '@/lib/quoteReferenceMatch';
 import { fetchProductCategoryPairs, uniqueLevel2InOrder, type ProductCategoryPair } from '@/lib/productCategoryOptions';
 import { formatListDate, formatListMoney } from '@/lib/listTableUtils';
 import { cn } from '@/lib/utils';
-import type { BwfQuoteItemInput } from '@/lib/bwfQuoteItems';
+import {
+  saveQuoteItemStaffRemark,
+  type BwfQuoteItemInput,
+  type StaffRemarkFlag,
+} from '@/lib/bwfQuoteItems';
 import { loadQuoteLineItemsForPicker } from '@/lib/quoteCopy';
 import { quoteItemLineSubtotal } from '@/lib/quoteItemTotals';
 
@@ -48,6 +69,8 @@ interface QuoteReferenceSetupProps {
 }
 
 const NONE = '__none__';
+const MENU_WIDTH = 'w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-trigger-width)]';
+const MULTI_MENU_WIDTH = 'w-[var(--radix-popover-trigger-width)] max-w-[var(--radix-popover-trigger-width)]';
 
 function tagClass(tone: QuoteReferenceTagTone): string {
   if (tone === 'teal') return 'bg-teal-500/10 text-teal-800 dark:text-teal-300';
@@ -60,6 +83,32 @@ function matchScoreClass(score: number): string {
   if (score >= 60) return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200';
   if (score >= 40) return 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200';
   return 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200';
+}
+
+function resultPresentation(row: QuoteReferenceResult) {
+  if (row.kind === 'category') {
+    const subtitle = `${row.completeGroups}/${row.totalGroups} 組相符`;
+    return {
+      score: row.score,
+      low: false,
+      subtitle,
+      aria: `匹配度 ${row.score}%，${subtitle}`,
+      tooltip: subtitle,
+      thumb: null as { url: string; title: string } | null,
+    };
+  }
+  const score = visualPercent(row.visualSimilarity);
+  const top = [...row.matchedItems].sort((a, b) => b.similarity - a.similarity)[0];
+  const role = top?.role === 'reference' ? '參考圖命中' : '主圖命中';
+  const groups = row.categoryMatch ? `${row.categoryMatch.complete}/${row.categoryMatch.total} 組相符` : '';
+  return {
+    score,
+    low: row.lowSimilarity,
+    subtitle: groups ? `相似款 · ${groups}` : '相似款',
+    aria: `相似度 ${score}%${top ? `，${role}` : ''}`,
+    tooltip: `餘弦相似度 ${row.visualSimilarity.toFixed(3)}；只代表外觀接近，不代表同款。`,
+    thumb: top ? { url: top.imageUrl, title: `${role} · 相似度 ${score}%` } : null,
+  };
 }
 
 const RESULT_ROW_HEIGHT = 56;
@@ -159,7 +208,7 @@ function FilterSelect({ field, label, value, onChange, options, placeholder = '�
       <Label htmlFor={id}>{label}</Label>
       <Select value={value || NONE} onValueChange={(next) => onChange(next === NONE ? '' : next)} disabled={disabled}>
         <SelectTrigger id={id} title={selection} className="h-9 px-2 text-xs [&>span]:truncate"><SelectValue /></SelectTrigger>
-        <SelectContent>
+        <SelectContent className={MENU_WIDTH}>
           <SelectItem value={NONE}>{placeholder}</SelectItem>
           {options.map((option) => <SelectItem key={option.id} value={option.id} disabled={option.disabled}>{option.label}</SelectItem>)}
         </SelectContent>
@@ -176,14 +225,112 @@ function multiSelectOptions(values: string[]) {
   return values.map((value) => ({ value, label: value }));
 }
 
-function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
-  match: QuoteReferenceMatch;
+const STAFF_FLAG_CHOICES: { id: StaffRemarkFlag | null; label: string; swatch: string; icon: string }[] = [
+  { id: null, label: '灰色', swatch: 'bg-muted-foreground/40', icon: 'text-muted-foreground' },
+  { id: 'red', label: '紅色', swatch: 'bg-red-500', icon: 'text-red-500' },
+  { id: 'yellow', label: '黃色', swatch: 'bg-amber-400', icon: 'text-amber-500' },
+  { id: 'green', label: '綠色', swatch: 'bg-emerald-500', icon: 'text-emerald-500' },
+  { id: 'blue', label: '藍色', swatch: 'bg-blue-500', icon: 'text-blue-500' },
+  { id: 'purple', label: '紫色', swatch: 'bg-violet-500', icon: 'text-violet-500' },
+];
+
+function unitHkdCost(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value)) return null;
+  return Math.ceil(value);
+}
+
+function StaffRemarkButton({ quoteUuid, item, onSaved }: {
+  quoteUuid: string;
+  item: BwfQuoteItemInput;
+  onSaved: (patch: { staffRemark?: string; staffRemarkFlag: StaffRemarkFlag | null }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [flag, setFlag] = useState<StaffRemarkFlag | null>(item.staffRemarkFlag ?? null);
+  const [note, setNote] = useState(item.staffRemark ?? '');
+  const [saving, setSaving] = useState(false);
+  const iconClass = STAFF_FLAG_CHOICES.find((choice) => choice.id === (item.staffRemarkFlag ?? null))?.icon ?? 'text-muted-foreground';
+
+  useEffect(() => {
+    if (!open) return;
+    setFlag(item.staffRemarkFlag ?? null);
+    setNote(item.staffRemark ?? '');
+  }, [open, item.staffRemark, item.staffRemarkFlag]);
+
+  async function save() {
+    if (!item.id || saving) return;
+    setSaving(true);
+    try {
+      await saveQuoteItemStaffRemark({
+        quoteUuid,
+        itemId: item.id,
+        staffRemark: note,
+        staffRemarkFlag: flag,
+      });
+      onSaved({ staffRemark: note.trim() || undefined, staffRemarkFlag: flag });
+      setOpen(false);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : '請再試一次';
+      toast.error('無法儲存備註', { description: message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label="備註" disabled={!item.id}>
+          <Flag className={cn('h-5 w-5', iconClass)} fill="currentColor" strokeWidth={1.5} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-3 p-3">
+        <p className="text-sm font-medium">備註</p>
+        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="旗子顏色">
+          {STAFF_FLAG_CHOICES.map((choice) => {
+            const selected = flag === choice.id;
+            return (
+              <button
+                key={choice.label}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={choice.label}
+                className={cn('h-5 w-5 rounded-full ring-offset-background', choice.swatch, selected && 'ring-2 ring-foreground ring-offset-2')}
+                onClick={() => setFlag(choice.id)}
+              />
+            );
+          })}
+        </div>
+        <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="備註" rows={3} className="min-h-16 text-sm" />
+        <Button type="button" size="sm" className="w-full" disabled={saving || !item.id} onClick={() => void save()}>
+          {saving ? '儲存中…' : '確定'}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function QuoteDetails({ match, copying, categoryById, matchedItemIds, onClose, onCopy }: {
+  match: QuoteReferenceResult;
   copying: boolean;
   categoryById: Map<string, string>;
+  matchedItemIds: Set<string>;
   onClose: () => void;
   onCopy: () => void;
 }) {
-  const { candidate, score, tags } = match;
+  const { candidate } = match;
+  const imageMode = match.kind === 'image';
+  const score = imageMode ? visualPercent(match.visualSimilarity) : match.score;
+  const scoreLabel = imageMode ? '相似度' : '匹配度';
+  const lowSimilarity = imageMode && match.lowSimilarity;
+  const tags = imageMode
+    ? (match.categoryMatch && match.categoryMatch.tags.length > 0
+      ? match.categoryMatch.tags
+      : [{ key: 'similar', label: '相似款', tone: 'slate' as const }])
+    : match.tags;
+  const scoreTitle = imageMode
+    ? `餘弦相似度 ${match.visualSimilarity.toFixed(3)}；只代表外觀接近，不代表同款。`
+    : undefined;
   const [items, setItems] = useState<BwfQuoteItemInput[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -220,8 +367,8 @@ function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
               {formatListDate(candidate.createdAt)}{candidate.workPeriod && ` · ${candidate.workPeriod}`}
             </p>
           </div>
-          <div className={cn('rounded-lg px-2 py-1 text-center', matchScoreClass(score))}>
-            <div className="text-[11px] font-medium">匹配度</div>
+          <div className={cn('rounded-lg px-2 py-1 text-center', lowSimilarity ? 'bg-muted text-muted-foreground' : matchScoreClass(score))} title={scoreTitle}>
+            <div className="text-[11px] font-medium">{scoreLabel}</div>
             <div className="text-lg font-bold leading-tight tabular-nums">{score}%</div>
           </div>
           <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label="關閉報價詳情" onClick={onClose}>
@@ -230,16 +377,38 @@ function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
         </div>
         {candidate.projectName && <p className="mt-1 truncate text-sm font-semibold" title={candidate.projectName}>{candidate.projectName}</p>}
         <dl className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-          {[
-            ['傢俬類別', candidate.scopes.join('、')],
-            ['客戶產業', candidate.industries.join('、')],
-            ['客戶類型', candidate.customerType],
-          ].map(([label, value]) => value ? (
-            <div key={label} className="flex min-w-0 gap-2">
-              <dt className="shrink-0">{label}</dt>
-              <dd className="truncate text-foreground" title={value}>{value}</dd>
+          {candidate.scopes.length > 0 && (
+            <div className="flex min-w-0 gap-2">
+              <dt className="shrink-0">傢俬類別</dt>
+              <dd className="truncate text-foreground" title={candidate.scopes.join('、')}>{candidate.scopes.join('、')}</dd>
             </div>
-          ) : null)}
+          )}
+          {candidate.customerType && (
+            <div className="flex min-w-0 gap-2">
+              <dt className="shrink-0">客戶類型</dt>
+              <dd className="truncate text-foreground" title={candidate.customerType}>{candidate.customerType}</dd>
+            </div>
+          )}
+          {(candidate.customerName || candidate.industries.length > 0) && (
+            <div className="grid grid-cols-2 gap-x-4">
+              <div className="flex min-w-0 gap-2">
+                {candidate.customerName && (
+                  <>
+                    <dt className="shrink-0">客戶名稱</dt>
+                    <dd className="truncate text-foreground" title={candidate.customerName}>{candidate.customerName}</dd>
+                  </>
+                )}
+              </div>
+              <div className="flex min-w-0 gap-2">
+                {candidate.industries.length > 0 && (
+                  <>
+                    <dt className="shrink-0">客戶產業</dt>
+                    <dd className="truncate text-foreground" title={candidate.industries.join('、')}>{candidate.industries.join('、')}</dd>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </dl>
       </div>
 
@@ -269,9 +438,11 @@ function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
               <TableHeader className="bg-muted">
                 <TableRow>
                   <TableHead className="h-7 w-12 px-1"><span className="sr-only">圖片</span></TableHead>
-                  <TableHead className="h-7">傢俬項目／規格</TableHead>
-                  <TableHead className="h-7 w-[12%] px-1 text-right">數量</TableHead>
-                  <TableHead className="h-7 w-[22%] text-right">小計</TableHead>
+                  <TableHead className="h-7">傢俬項目／規格／廠家</TableHead>
+                  <TableHead className="h-7 w-[15%] px-1 text-right">成本(HKD)</TableHead>
+                  <TableHead className="h-7 w-[10%] px-1 text-right">數量</TableHead>
+                  <TableHead className="h-7 w-[14%] px-1 text-right">小計</TableHead>
+                  <TableHead className="h-7 w-16 pl-4 text-center">備註</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -285,9 +456,11 @@ function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
                   ].filter(Boolean).join(' · ');
                   const photos = [item.image, item.referenceImage, item.remarksImage].filter((url): url is string => Boolean(url?.trim()));
                   const itemName = item.name || '未命名項目';
+                  const unitCost = unitHkdCost(item.hkdCostPrice);
+                  const imageHit = Boolean(item.id && matchedItemIds.has(item.id));
                   return (
-                    <TableRow key={item.id ?? start + index} style={{ height: ITEM_ROW_HEIGHT }}>
-                      <TableCell className="px-1 py-0">
+                    <TableRow key={item.id ?? start + index} className={cn(imageHit && 'bg-primary/5')} style={{ height: ITEM_ROW_HEIGHT }}>
+                      <TableCell className={cn('px-1 py-0', imageHit && 'border-l-2 border-l-primary')}>
                         {photos.length > 0 ? (
                           <button type="button" className="block" aria-label={`放大${itemName}圖片`} onClick={() => setPreview({ images: photos, title: itemName })}>
                             <LoadingImage src={photos[0]} alt="" className="h-9 w-9 rounded" />
@@ -297,13 +470,34 @@ function QuoteDetails({ match, copying, categoryById, onClose, onCopy }: {
                         )}
                       </TableCell>
                       <TableCell className="py-0">
-                        <div className="truncate font-medium" title={item.name}>{itemName}</div>
+                        <div className="flex min-w-0 items-baseline gap-6">
+                          <span className="flex min-w-0 items-baseline gap-1">
+                            <span className="min-w-0 truncate font-medium" title={item.name}>{itemName}</span>
+                            {imageHit && <span className="shrink-0 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-primary">以圖命中</span>}
+                          </span>
+                          {item.factoryName && (
+                            <span className="max-w-[40%] shrink-0 truncate text-muted-foreground" title={item.factoryName}>{item.factoryName}</span>
+                          )}
+                        </div>
                         {spec && <div className="truncate text-muted-foreground" title={spec}>{spec}</div>}
                         {tagLine && <div className="truncate text-primary" title={tagLine}>{tagLine}</div>}
                       </TableCell>
+                      <TableCell className="truncate px-1 py-0 text-right tabular-nums">{unitCost == null ? '—' : money(unitCost)}</TableCell>
                       <TableCell className="truncate px-1 py-0 text-right tabular-nums" title={`${item.quantity ?? '—'} ${item.unit ?? ''}`}>{item.quantity ?? '—'}</TableCell>
-                      <TableCell className="truncate py-0 text-right tabular-nums" title={item.isOptional ? '選配項目' : money(quoteItemLineSubtotal(item))}>
+                      <TableCell className="truncate px-1 py-0 text-right tabular-nums" title={item.isOptional ? '選配項目' : money(quoteItemLineSubtotal(item))}>
                         {item.isOptional ? '選配' : money(quoteItemLineSubtotal(item))}
+                      </TableCell>
+                      <TableCell className="py-0 pl-4 text-center">
+                        <StaffRemarkButton
+                          quoteUuid={candidate.id}
+                          item={item}
+                          onSaved={(patch) => {
+                            const absolute = start + index;
+                            setItems((current) => current?.map((row, rowIndex) => (
+                              rowIndex === absolute ? { ...row, ...patch } : row
+                            )) ?? current);
+                          }}
+                        />
                       </TableCell>
                     </TableRow>
                   );
@@ -357,7 +551,15 @@ export function QuoteReferenceSetup({
   const [candidates, setCandidates] = useState<QuoteReferenceCandidate[]>([]);
   const [loadingIndex, setLoadingIndex] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [results, setResults] = useState<QuoteReferenceMatch[] | null>(null);
+  const [results, setResults] = useState<QuoteReferenceResult[] | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [phase, setPhase] = useState<'idle' | 'compressing' | 'embedding' | 'searching' | 'done' | 'error'>('idle');
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [lowVisual, setLowVisual] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [imageStatus, setImageStatus] = useState<QuoteImageSearchStatus | null>(null);
+  const [enqueuing, setEnqueuing] = useState(false);
   const [copyingId, setCopyingId] = useState<string | null>(null);
   const [panel, setPanel] = useState<WorkspacePanel>('filters');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -366,6 +568,12 @@ export function QuoteReferenceSetup({
   const { ref: resultsRef, pageSize } = useRowsPerPage(RESULT_ROW_HEIGHT, 12);
   const seededIndustries = useRef(industries.length > 0);
   const seededCustomerType = useRef(Boolean(initialCustomerType.trim()));
+  const queryRef = useRef<{ hash: string; model: string; vector: number[] } | null>(null);
+  const imageAbort = useRef<AbortController | null>(null);
+  const searchGeneration = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const resumeImage = useRef(false);
+  const searchWithFileRef = useRef<(file: File) => Promise<void>>(async () => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -426,6 +634,53 @@ export function QuoteReferenceSetup({
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    void fetchQuoteImageSearchStatus()
+      .then((status) => {
+        if (!cancelled) setImageStatus(status);
+      })
+      .catch(() => {
+        if (!cancelled) setImageStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let url = '';
+    void import('@/lib/imageSearch')
+      .then(({ fileToJpeg }) => fileToJpeg(imageFile))
+      .then((image) => {
+        const blobUrl = URL.createObjectURL(image.blob);
+        if (cancelled) {
+          URL.revokeObjectURL(blobUrl);
+          return;
+        }
+        url = blobUrl;
+        setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        url = URL.createObjectURL(imageFile);
+        setPreviewUrl(url);
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [imageFile]);
+
+  useEffect(() => () => {
+    imageAbort.current?.abort();
+  }, []);
+
   const customerTypeOptions = useMemo(() => {
     const values = new Set<string>();
     if (initialCustomerType.trim()) values.add(initialCustomerType.trim());
@@ -476,6 +731,20 @@ export function QuoteReferenceSetup({
   const pageCount = Math.max(1, Math.ceil(sortedResults.length / pageSize));
   const page = Math.min(Math.floor(offset / pageSize), pageCount - 1);
   const activeMatch = sortedResults.find((row) => row.candidate.id === activeId);
+  const showingImage = Boolean(imageFile && results && (results.length === 0 || results[0]?.kind === 'image'));
+  const matchedItemIds = activeMatch?.kind === 'image'
+    ? new Set(activeMatch.matchedItems.map((item) => item.itemId))
+    : new Set<string>();
+  const resultGrid = showingImage
+    ? 'grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,.75fr)_minmax(0,.75fr)_3.25rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,.7fr)_minmax(0,.75fr)_3.25rem]'
+    : 'grid-cols-[minmax(0,1.5fr)_minmax(0,.85fr)_minmax(0,.85fr)_3.25rem] sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,.7fr)_minmax(0,.8fr)_3.25rem]';
+  const emptyCopy = lowVisual
+    ? '沒有足夠接近的圖片'
+    : imageError
+      ? imageError
+      : results
+        ? '沒有相符的報價，請調整篩選條件後再搜尋。'
+        : imageStatus?.enabled ? '上傳圖片或選擇類別後搜尋。' : '選擇傢俬類別後搜尋。';
 
   const budgetText = (() => {
     if (estimatedIncome == null || estimatedIncome === '') return null;
@@ -483,7 +752,10 @@ export function QuoteReferenceSetup({
     return formatted === 'N/A' ? null : formatted;
   })();
 
-  const canMatch = categoryFilters.some((row) => row.level1.trim()) && !loadingIndex && !loadError;
+  const imageEnabled = imageStatus?.enabled === true;
+  const imageBusy = phase === 'compressing' || phase === 'embedding' || phase === 'searching';
+  const canMatch = (categoryFilters.some((row) => row.level1.trim()) || (imageEnabled && imageFile !== null))
+    && !loadingIndex && !loadError && !imageBusy;
   const activeCategoryIndex = Math.max(0, categoryFilters.findIndex(({ id }) => id === activeCategoryId));
   const activeCategory = categoryFilters[activeCategoryIndex];
   const adjacentCategoryIndex = activeCategoryIndex + 1 < categoryFilters.length ? activeCategoryIndex + 1 : activeCategoryIndex - 1;
@@ -540,9 +812,8 @@ export function QuoteReferenceSetup({
     setActiveCategoryId(adjacentCategory.id);
   }
 
-  function runMatch() {
-    if (!canMatch) return;
-    const matches = matchQuoteReferences(candidates, {
+  function buildQuery(): QuoteReferenceQuery {
+    return {
       furnitureGroups: categoryFilters.map((row) => ({
         scope: row.level1,
         classification: row.level2,
@@ -557,12 +828,135 @@ export function QuoteReferenceSetup({
       grade: grade || null,
       workPeriod: workPeriod || null,
       excludeQuoteId,
-    });
-    setResults(matches);
+    };
+  }
+
+  function publishImageHits(hits: ImageQuoteHit[], referenceQuery: QuoteReferenceQuery) {
+    const low = isLowVisualConfidence(hits.map((item) => item.similarity));
+    const merged = mergeImageHits(candidates, hits, referenceQuery, { minSimilarity: MIN_VISUAL_SIMILARITY });
+    const next = merged.map((row) => ({ kind: 'image' as const, lowSimilarity: low, ...row }));
+    setLowVisual(low);
+    setResults(next);
     setOffset(0);
     setSort('score');
-    setActiveId(matches[0]?.candidate.id ?? null);
+    setActiveId(next[0]?.candidate.id ?? null);
     setPanel('results');
+  }
+
+  function resetImageState() {
+    searchGeneration.current += 1;
+    imageAbort.current?.abort();
+    resumeImage.current = false;
+    queryRef.current = null;
+    setImageFile(null);
+    setPhase('idle');
+    setImageError(null);
+    setLowVisual(false);
+  }
+
+  async function refreshImageStatus() {
+    try {
+      setImageStatus(await fetchQuoteImageSearchStatus());
+    } catch {
+      // Keep the progress already on screen.
+    }
+  }
+
+  async function searchWithFile(file: File) {
+    if (!imageEnabled) return;
+    if (loadingIndex) {
+      resumeImage.current = true;
+      setImageFile(file);
+      setImageError('過往報價載入完成後會自動搜尋');
+      return;
+    }
+    const generation = ++searchGeneration.current;
+    imageAbort.current?.abort();
+    const controller = new AbortController();
+    imageAbort.current = controller;
+    setImageFile(file);
+    setImageError(null);
+    setLowVisual(false);
+    let hash = '';
+    try {
+      hash = await hashQuoteImageFile(file);
+      if (generation !== searchGeneration.current || controller.signal.aborted) return;
+      const stored = queryRef.current;
+      if (stored?.hash === hash && stored.vector.length === 1536) {
+        setPhase('searching');
+        const hits = await matchByStoredVector(stored.vector);
+        if (generation !== searchGeneration.current || controller.signal.aborted) return;
+        publishImageHits(hits, buildQuery());
+        setPhase('done');
+        return;
+      }
+      const outcome = await searchQuoteReferencesByImage(file, {
+        signal: controller.signal,
+        onPhase: (next) => {
+          if (generation === searchGeneration.current) setPhase(next);
+        },
+      });
+      if (generation !== searchGeneration.current || controller.signal.aborted) return;
+      queryRef.current = { hash: outcome.queryHash, model: outcome.model, vector: outcome.queryVector };
+      publishImageHits(outcome.hits, buildQuery());
+      setPhase('done');
+      void refreshImageStatus();
+    } catch (error: unknown) {
+      if (generation !== searchGeneration.current || controller.signal.aborted) return;
+      if (error instanceof QuoteImageSearchError && error.code === 'cancelled') return;
+      const searchError = error instanceof QuoteImageSearchError ? error : null;
+      if (hash && searchError?.queryVector) {
+        queryRef.current = {
+          hash,
+          model: searchError.model ?? 'gemini-embedding-2@1536',
+          vector: searchError.queryVector,
+        };
+      }
+      const message = searchError?.message ?? '以圖搜尋失敗，請再試一次';
+      setPhase('error');
+      setImageError(message);
+      setResults([]);
+      setLowVisual(false);
+      setActiveId(null);
+      toast.error(message);
+    }
+  }
+  searchWithFileRef.current = searchWithFile;
+
+  function chooseImageFile(file: File | undefined) {
+    if (!file) return;
+    const allowed = /^image\/(jpeg|png|webp)$/.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (!allowed) {
+      setImageError('只支援 JPG、PNG、WebP');
+      toast.error('只支援 JPG、PNG、WebP');
+      return;
+    }
+    void searchWithFile(file);
+  }
+
+  async function runMatch() {
+    if (!canMatch) return;
+    if (imageEnabled && imageFile) {
+      await searchWithFile(imageFile);
+      return;
+    }
+    const matches = matchQuoteReferences(candidates, buildQuery());
+    setLowVisual(false);
+    const next = matches.map((match) => ({ kind: 'category' as const, ...match }));
+    setResults(next);
+    setOffset(0);
+    setSort('score');
+    setActiveId(next[0]?.candidate.id ?? null);
+    setPanel('results');
+  }
+
+  function clearImage() {
+    resetImageState();
+    setResults(null);
+    setActiveId(null);
+    setOffset(0);
+    setSort('score');
+    setPanel('filters');
   }
 
   function clearFilters() {
@@ -577,12 +971,50 @@ export function QuoteReferenceSetup({
     setCustomerType('');
     setGrade('');
     setWorkPeriod('');
+    resetImageState();
     setResults(null);
     setActiveId(null);
     setOffset(0);
     setSort('score');
     setPanel('filters');
   }
+
+  async function rebuildImageIndex() {
+    setEnqueuing(true);
+    try {
+      const added = await enqueueMissingQuoteImages();
+      toast.success(`已排入 ${added} 張，約 1 分鐘後完成`);
+      await refreshImageStatus();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : '請再試一次';
+      toast.error('無法補建索引', { description: message });
+    } finally {
+      setEnqueuing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (loadingIndex || !imageFile || !resumeImage.current) return;
+    resumeImage.current = false;
+    void searchWithFileRef.current(imageFile);
+  }, [loadingIndex, imageFile, candidates]);
+
+  useEffect(() => {
+    if (!imageEnabled) return;
+    function onPaste(event: ClipboardEvent) {
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (target instanceof HTMLElement && target.isContentEditable) return;
+      const file = Array.from(event.clipboardData?.files ?? []).find((item) => (
+        /^image\/(jpeg|png|webp)$/.test(item.type) || /\.(jpe?g|png|webp)$/i.test(item.name)
+      ));
+      if (!file) return;
+      event.preventDefault();
+      void searchWithFileRef.current(file);
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [imageEnabled]);
 
   async function copyQuote(quoteUuid: string) {
     setCopyingId(quoteUuid);
@@ -630,14 +1062,81 @@ export function QuoteReferenceSetup({
         ))}
       </nav>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[clamp(21rem,26vw,32rem)_minmax(0,0.95fr)_minmax(0,1.45fr)] 2xl:gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[clamp(12.6rem,15.6vw,19.2rem)_minmax(clamp(8.4rem,10.4vw,12.8rem),0.95fr)_minmax(0,1.45fr)] 2xl:gap-4">
         <section className={cn('min-h-0 min-w-0 flex-col rounded-xl border bg-card xl:flex', panel === 'filters' ? 'flex' : 'hidden')} aria-labelledby="quote-ref-filters">
           <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2 2xl:px-4">
             <h2 id="quote-ref-filters" className="text-base font-semibold">篩選條件</h2>
             <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-primary" onClick={clearFilters}>清除全部</Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 2xl:px-4">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,40%)),1fr))] gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              {imageEnabled && (
+                <div className="col-span-full">
+                  <div
+                    className={cn('rounded-lg border border-dashed p-3', dragActive ? 'border-primary bg-primary/5' : 'border-border')}
+                    onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDragActive(false);
+                      chooseImageFile(event.dataTransfer.files?.[0]);
+                    }}
+                  >
+                    {imageFile && previewUrl ? (
+                      <div className="flex items-center gap-2">
+                        <LoadingImage src={previewUrl} alt="" className="h-12 w-12 shrink-0 rounded" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium" title={imageFile.name}>{imageFile.name}</p>
+                          <p className="text-[11px] leading-4 text-muted-foreground">
+                            {imageBusy
+                              ? (phase === 'compressing' ? '正在處理圖片…' : phase === 'searching' ? '正在搜尋…' : '正在分析圖片…')
+                              : `${imageStatus ? `已索引 ${imageStatus.ready.toLocaleString('zh-Hant')}/${imageStatus.total.toLocaleString('zh-Hant')}` : '已選圖片'}${phase === 'done' && results ? ` · 相似款 ${results.length} 份` : ''}`}
+                          </p>
+                        </div>
+                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label="清除圖片" onClick={clearImage}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-2">
+                          <ImagePlus className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">以圖搜尋</p>
+                            <p className="text-xs text-muted-foreground">上傳圖片，找出外觀接近的過往報價</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-xs text-muted-foreground">拖入、貼上，或</p>
+                          <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => fileInputRef.current?.click()}>選擇圖片</Button>
+                        </div>
+                      </div>
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="sr-only"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="environment"
+                      onChange={(event) => {
+                        chooseImageFile(event.target.files?.[0]);
+                        event.target.value = '';
+                      }}
+                    />
+                    {imageError && <p role="alert" className="mt-2 text-xs text-destructive">{imageError}</p>}
+                    {imageStatus && imageStatus.ready < imageStatus.total && (
+                      <p className="mt-2 text-[11px] text-muted-foreground">
+                        圖片索引 {imageStatus.ready.toLocaleString('zh-Hant')} / {imageStatus.total.toLocaleString('zh-Hant')}
+                      </p>
+                    )}
+                    {imageStatus?.canManage && (
+                      <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs" disabled={enqueuing} onClick={() => void rebuildImageIndex()}>
+                        {enqueuing ? '排入中…' : '立即補建'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="col-span-full min-w-0 space-y-4 border-b pb-3">
                 <div className="space-y-2">
                   <Label htmlFor="quote-ref-group">搜尋組別</Label>
@@ -646,7 +1145,7 @@ export function QuoteReferenceSetup({
                       <SelectTrigger id="quote-ref-group" className="h-10 min-w-0 flex-1 gap-2 text-left [&>span]:truncate [&>svg]:shrink-0">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className={MENU_WIDTH}>
                         {categoryFilters.map((row, index) => (
                           <SelectItem key={row.id} value={row.id}>第 {index + 1} 組 · {categoryFilterSummary(row)}</SelectItem>
                         ))}
@@ -706,11 +1205,11 @@ export function QuoteReferenceSetup({
                     />
                   </div>
                   {activeCategory.level2 && (
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div className="min-w-0 space-y-1">
                         <Label>顏色</Label>
                         {colorOptions.length > 0 ? (
-                          <MultiSelect compact label={`${activeCategory.level2}顏色`} options={multiSelectOptions(colorOptions)} value={activeCategory.colors} onValueChange={(colors) => updateCategoryFilter(activeCategory.id, { colors })} placeholder="不限" />
+                          <MultiSelect compact menuClassName={MULTI_MENU_WIDTH} label={`${activeCategory.level2}顏色`} options={multiSelectOptions(colorOptions)} value={activeCategory.colors} onValueChange={(colors) => updateCategoryFilter(activeCategory.id, { colors })} placeholder="不限" />
                         ) : (
                           <p className="flex h-9 items-center text-xs text-muted-foreground">不限</p>
                         )}
@@ -718,7 +1217,7 @@ export function QuoteReferenceSetup({
                       <div className="min-w-0 space-y-1">
                         <Label>材質</Label>
                         {materialOptions.length > 0 ? (
-                          <MultiSelect compact label={`${activeCategory.level2}材質`} options={multiSelectOptions(materialOptions)} value={activeCategory.materials} onValueChange={(materials) => updateCategoryFilter(activeCategory.id, { materials })} placeholder="不限" />
+                          <MultiSelect compact menuClassName={MULTI_MENU_WIDTH} label={`${activeCategory.level2}材質`} options={multiSelectOptions(materialOptions)} value={activeCategory.materials} onValueChange={(materials) => updateCategoryFilter(activeCategory.id, { materials })} placeholder="不限" />
                         ) : (
                           <p className="flex h-9 items-center text-xs text-muted-foreground">不限</p>
                         )}
@@ -744,7 +1243,7 @@ export function QuoteReferenceSetup({
               <FilterSelect field="customer-type" label="客戶類型" value={customerType} onChange={setCustomerType} options={selectOptions(customerTypeOptions)} />
               <div className="col-span-full space-y-1 border-t pt-2">
                 <Label>客戶產業</Label>
-                <MultiSelect compact label="客戶產業" options={multiSelectOptions(allIndustries)} value={selectedIndustries} onValueChange={setSelectedIndustries} placeholder="不限" />
+                <MultiSelect compact menuClassName={MULTI_MENU_WIDTH} label="客戶產業" options={multiSelectOptions(allIndustries)} value={selectedIndustries} onValueChange={setSelectedIndustries} placeholder="不限" />
                 <label className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground">
                   <Checkbox checked={industryHard} onCheckedChange={(checked) => setIndustryHard(checked === true)} />
                   只看相同產業
@@ -754,9 +1253,9 @@ export function QuoteReferenceSetup({
           </div>
           <div className="shrink-0 space-y-1.5 border-t p-3 2xl:px-4">
             {loadError && <p role="alert" className="text-xs text-destructive">{loadError}</p>}
-            <Button type="button" className="w-full gap-2" disabled={!canMatch || copyingId !== null} onClick={runMatch}>
-              {loadingIndex ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              {loadingIndex ? '載入過往報價…' : '搜尋相符報價'}
+            <Button type="button" className="w-full gap-2" disabled={!canMatch || copyingId !== null} onClick={() => void runMatch()}>
+              {loadingIndex || imageBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {loadingIndex ? '載入過往報價…' : imageBusy ? (phase === 'compressing' ? '正在處理圖片…' : phase === 'searching' ? '正在搜尋…' : '正在分析圖片…') : imageFile ? '重新搜尋' : '搜尋相符報價'}
             </Button>
           </div>
         </section>
@@ -769,27 +1268,33 @@ export function QuoteReferenceSetup({
             <Select value={sort} disabled={sortedResults.length === 0} onValueChange={(next: MatchSort) => { setSort(next); setOffset(0); }}>
               <SelectTrigger className="h-8 w-auto gap-2 text-xs" aria-label="報價排序"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="score">匹配度由高至低</SelectItem>
+                <SelectItem value="score">{showingImage ? '相似度由高至低' : '匹配度由高至低'}</SelectItem>
                 <SelectItem value="date">日期由新至舊</SelectItem>
                 <SelectItem value="amount">金額由高至低</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <div className="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_4rem] gap-2 border-y bg-muted px-3 py-2 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.4fr)_minmax(0,.9fr)_4rem]">
+          {lowVisual && sortedResults.length > 0 && (
+            <p className="border-b px-3 py-2 text-xs text-muted-foreground" role="status">沒有足夠接近的圖片，以下僅供參考</p>
+          )}
+          <div className={cn('grid shrink-0 gap-2 border-y bg-muted px-3 py-2 text-xs font-medium text-muted-foreground', resultGrid)}>
+            {showingImage && <span aria-hidden="true" />}
             <span>報價編號</span>
             <span className="hidden sm:block">項目資料</span>
+            <span className="text-right">成本(HKD)</span>
             <span className="text-right">金額 (HKD)</span>
-            <span className="text-center">匹配度</span>
+            <span className="text-center">{showingImage ? '相似度' : '匹配度'}</span>
           </div>
           <div ref={resultsRef} className="min-h-0 flex-1">
             {sortedResults.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">{results ? '沒有相符的報價，請調整篩選條件後再搜尋。' : '選擇傢俬類別後搜尋。'}</p>
+              <p className="p-4 text-sm text-muted-foreground">{emptyCopy}</p>
             ) : (
               <ul aria-label="相符報價列表">
-                {sortedResults.slice(page * pageSize, (page + 1) * pageSize).map(({ candidate, score, completeGroups, totalGroups }) => {
+                {sortedResults.slice(page * pageSize, (page + 1) * pageSize).map((row) => {
+                  const { candidate } = row;
+                  const view = resultPresentation(row);
                   const quoteCode = `${candidate.quoteId} ${candidate.version ?? ''}`.trim();
                   const project = candidate.projectName || candidate.scopes.join('、') || '未記錄項目資料';
-                  const furnitureSummary = `傢俬 ${completeGroups}/${totalGroups} 組完全相符`;
                   return (
                     <li key={candidate.id}>
                       <Button
@@ -797,13 +1302,21 @@ export function QuoteReferenceSetup({
                         variant="ghost"
                         style={{ height: RESULT_ROW_HEIGHT }}
                         className={cn(
-                          'grid w-full grid-cols-[minmax(0,2fr)_minmax(0,1fr)_4rem] gap-2 rounded-none border-b px-3 text-left font-normal focus-visible:ring-inset sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.4fr)_minmax(0,.9fr)_4rem]',
+                          'grid w-full gap-2 rounded-none border-b px-3 text-left font-normal focus-visible:ring-inset',
+                          resultGrid,
                           activeId === candidate.id && 'bg-primary/10 text-foreground hover:bg-primary/15',
                         )}
-                        aria-label={`查看 ${quoteCode} 報價詳情，匹配度 ${score}%，${furnitureSummary}`}
+                        aria-label={`查看 ${quoteCode} 報價詳情，${view.aria}`}
                         aria-pressed={activeId === candidate.id}
                         onClick={() => { setActiveId(candidate.id); setPanel('details'); }}
                       >
+                        {showingImage && (
+                          view.thumb ? (
+                            <span title={view.thumb.title} className="block">
+                              <LoadingImage src={view.thumb.url} alt="" className="h-10 w-10 rounded" />
+                            </span>
+                          ) : <span className="block h-10 w-10 rounded bg-muted" />
+                        )}
                         <span className="block min-w-0">
                           <span className="block truncate text-xs font-semibold tabular-nums sm:text-sm" title={candidate.quoteId}>{candidate.quoteId}</span>
                           <span className="block truncate text-xs text-muted-foreground" title={project}>
@@ -814,10 +1327,11 @@ export function QuoteReferenceSetup({
                           <span className="block truncate text-xs font-medium" title={project}>{project}</span>
                           <span className="block truncate text-xs tabular-nums text-muted-foreground">{formatListDate(candidate.createdAt)} · {candidate.itemCount} 項</span>
                         </span>
+                        <span className="truncate text-right text-xs font-medium tabular-nums">{money(candidate.totalHkdCost)}</span>
                         <span className="truncate text-right text-xs font-medium tabular-nums" title={money(candidate.totalAmount)}>{money(candidate.totalAmount)}</span>
-                        <span className="grid justify-items-center gap-0.5 tabular-nums" title={furnitureSummary}>
-                          <span className={cn('rounded-full px-1.5 py-0.5 text-xs font-semibold', matchScoreClass(score))}>{score}%</span>
-                          <span className="text-[11px] leading-tight text-muted-foreground">{completeGroups}/{totalGroups} 組相符</span>
+                        <span className="grid justify-items-center gap-0.5 tabular-nums" title={view.tooltip}>
+                          <span className={cn('rounded-full px-1.5 py-0.5 text-xs font-semibold', view.low ? 'bg-muted text-muted-foreground' : matchScoreClass(view.score))}>{view.score}%</span>
+                          <span className="text-[11px] leading-tight text-muted-foreground">{view.subtitle}</span>
                         </span>
                       </Button>
                     </li>
@@ -832,10 +1346,11 @@ export function QuoteReferenceSetup({
         <aside className={cn('min-h-0 min-w-0 flex-col rounded-xl border bg-card xl:flex', panel === 'details' ? 'flex' : 'hidden')} aria-label="報價詳情">
           {activeMatch ? (
             <QuoteDetails
-              key={activeMatch.candidate.id}
+              key={`${activeMatch.kind}:${activeMatch.candidate.id}`}
               match={activeMatch}
               copying={copyingId !== null}
               categoryById={categoryById}
+              matchedItemIds={matchedItemIds}
               onClose={() => { setActiveId(null); setPanel('results'); }}
               onCopy={() => void copyQuote(activeMatch.candidate.id)}
             />
