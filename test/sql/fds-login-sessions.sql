@@ -54,6 +54,16 @@ BEGIN
   result := public.fds_check_login_session(account_id, sessions[3], 'verify_session', '192.0.2.3', NULL, NULL, NULL, 'password', false);
   ASSERT result->>'reason' = 'signed_out', 'Signing out clears only that session';
 
+  -- A brand-new login where verify_session races ahead of register_session must be accepted.
+  DECLARE
+    fresh_session uuid := gen_random_uuid();
+  BEGIN
+    INSERT INTO auth.sessions (id, user_id, created_at)
+    VALUES (fresh_session, account_id, now() + interval '1 second');
+    result := public.fds_check_login_session(account_id, fresh_session, 'verify_session', '192.0.2.40', NULL, NULL, NULL, 'password', false);
+    ASSERT result->>'valid' = 'true', 'Fresh session verified before register_session must not be rejected';
+  END;
+
   result := public.fds_check_login_session(account_id, sessions[6], 'register_session', '2001:db8:551::1', NULL, NULL, NULL, 'sso', false);
   ASSERT result->>'valid' = 'true', 'Trusted range bypasses the age limit for a regular account';
   result := public.fds_check_login_session(account_id, sessions[6], 'verify_session', '2001:db8:552::1', NULL, NULL, NULL, 'sso', false);
