@@ -342,6 +342,9 @@ interface QuotationItem {
   color?: string;
   remarks?: string;
   remarksImage?: string;
+  /** Internal flag note. Kept across saves; omitted from the customer PDF. */
+  staffRemark?: string;
+  staffRemarkFlag?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null;
   /** Freeform mm text — may include expressions like 1000+600 / 1000-600. */
   dimensionLMm?: string | null;
   dimensionWMm?: string | null;
@@ -2737,6 +2740,8 @@ function mapInputToQuotationItem(item: BwfQuoteItemInput): QuotationItem {
     color: item.color,
     remarks: item.remarks,
     remarksImage: item.remarksImage,
+    staffRemark: item.staffRemark,
+    staffRemarkFlag: item.staffRemarkFlag ?? null,
     referenceImage: item.referenceImage,
     dimensionLMm:
       item.dimensionLMm == null || item.dimensionLMm === ""

@@ -23,6 +23,7 @@ interface QuoteReferenceIndexRow {
   size_1600_2000: number | null;
   size_ge_2000: number | null;
   item_traits: string[] | null;
+  total_hkd_cost: number | string | null;
 }
 
 function textList(value: string[] | null | undefined): string[] {
@@ -54,6 +55,44 @@ function count(value: number | null | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Company on the quote, then the pitching display name. Contact follows when it differs. */
+function customerName(company: string, contact: string, pitchingName: string | null): string | null {
+  const primary = company || pitchingName?.trim() || '';
+  if (primary && contact && contact !== primary) return `${primary} · ${contact}`;
+  return primary || contact || null;
+}
+
+const CLIENT_NAME_COLUMNS = [
+  'id',
+  'client_name:project_data->formData->>clientName',
+  'contact_name:project_data->formData->>clientContactName',
+  'info_name:project_data->clientInfo->>name',
+  'info_contact:project_data->clientInfo->>contactName',
+].join(',');
+
+async function loadQuoteClientNames(ids: string[]): Promise<Map<string, { company: string; contact: string }>> {
+  const names = new Map<string, { company: string; contact: string }>();
+  for (let index = 0; index < ids.length; index += 80) {
+    const chunk = ids.slice(index, index + 80);
+    const { data, error } = await supabase.from('bwf_quote').select(CLIENT_NAME_COLUMNS).in('id', chunk);
+    if (error) return names;
+    for (const row of (data || []) as unknown as Record<string, unknown>[]) {
+      const record = row;
+      const id = text(record.id);
+      if (!id) continue;
+      names.set(id, {
+        company: text(record.client_name) || text(record.info_name),
+        contact: text(record.contact_name) || text(record.info_contact),
+      });
+    }
+  }
+  return names;
+}
+
 /**
  * Latest formal quotes with the fields used for matching.
  * Customer type is read from the existing pitching list, in batches of 150.
@@ -72,17 +111,21 @@ export async function loadQuoteReferenceCandidates(): Promise<QuoteReferenceCand
   ];
   const pitchings = pitchingIds.length > 0 ? await fetchPmsPitchings({ ids: pitchingIds }) : [];
   const pitchingById = new Map(pitchings.map((row) => [row.id, row]));
+  const clientNames = await loadQuoteClientNames(rows.map((row) => row.id));
 
   return rows.map((row) => {
     const pitching = row.bwf_pitching_id ? pitchingById.get(row.bwf_pitching_id) : undefined;
+    const client = clientNames.get(row.id);
     return {
       id: row.id,
       quoteId: row.quote_id,
       version: row.version,
       totalAmount: amount(row.total_amount),
+      totalHkdCost: amount(row.total_hkd_cost),
       createdAt: row.created_at,
       pitchingId: row.bwf_pitching_id,
       projectName: pitching?.pitching_name?.trim() || null,
+      customerName: customerName(client?.company || '', client?.contact || '', pitching?.customer_name || null),
       industries: textList(row.industries),
       scopes: textList(row.scopes),
       grades: textList(row.grades),
