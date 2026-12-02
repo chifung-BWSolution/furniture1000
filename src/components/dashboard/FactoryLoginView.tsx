@@ -107,7 +107,7 @@ export function FactoryLoginView() {
     }
   };
 
-  /** Generate a fresh one-time magic link for an existing, active account. */
+  /** Generate a 7-day reusable login link for an existing, active account. */
   const reissueLink = async (row: SupplierLogin) => {
     if (!row.active) {
       toast.error('此帳號已停用，請先啟用。');
@@ -297,7 +297,7 @@ export function FactoryLoginView() {
                       size="sm"
                       disabled={!row.active || linkBusyId === row.id}
                       onClick={() => void reissueLink(row)}
-                      title={row.active ? '生成一次性登入連結' : '請先啟用帳號'}
+                      title={row.active ? '生成 7 天有效登入連結（可重複使用）' : '請先啟用帳號'}
                     >
                       <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                       {linkBusyId === row.id ? '生成中…' : '生成連結'}
@@ -358,7 +358,7 @@ export function FactoryLoginView() {
           />
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            連結有期限。關閉後可在「廠家帳號」再按「生成連結」重新取得。
+            連結 7 天內有效，期間可重複點擊登入。關閉後可在「廠家帳號」再按「生成連結」重新取得。
           </p>
         </div>
       </Modal>

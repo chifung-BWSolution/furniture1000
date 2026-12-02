@@ -19,6 +19,12 @@ const PmsSsoCallback = lazy(() =>
   })),
 );
 
+const SupplierLinkCallback = lazy(() =>
+  import("./components/auth/SupplierLinkCallback").then((m) => ({
+    default: m.SupplierLinkCallback,
+  })),
+);
+
 const AsanaCallback = lazy(() => import('./components/auth/AsanaCallback'));
 
 const PackageQuoteSharePage = lazy(() =>
@@ -129,6 +135,7 @@ function App() {
           <Routes>
             <Route path="/auth/shopify/callback" element={<ShopifyCallback />} />
             <Route path="/auth/pms/callback" element={<PmsSsoCallback />} />
+            <Route path="/auth/supplier-link" element={<SupplierLinkCallback />} />
             <Route path="/fds/asana/callback" element={<AsanaCallback />} />
             <Route path="/package-quote/:token" element={<PackageQuoteSharePage />} />
             <Route path="/rfq/invite/:token" element={<RfqInvitePage />} />

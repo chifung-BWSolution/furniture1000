@@ -147,3 +147,11 @@ verify_jwt = false
 [functions.supabase-functions-send-document-parse-digest]
 verify_jwt = false
 entrypoint = "./functions/send-document-parse-digest/index.ts"
+
+# 廠家邀請與 7 天可重複登入連結（exchange 由未登入廠家呼叫，邀請動作由函式內驗證職員 JWT）。
+[functions.invite-supplier]
+verify_jwt = false
+
+[functions.supabase-functions-invite-supplier]
+verify_jwt = false
+entrypoint = "./functions/invite-supplier/index.ts"
