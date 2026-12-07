@@ -111,6 +111,7 @@ const VIEW_PATHS: { view: ViewType; path: string }[] = [
   { view: 'fds2-admin-shopify', path: `${FDS_BASE}/settings/shopify-categories` },
   { view: 'fds2-admin-categories', path: `${FDS_BASE}/settings/product-categories` },
   { view: 'fds2-admin-settings', path: `${FDS_BASE}/settings/system` },
+  { view: 'fds2-admin-feedback', path: `${FDS_BASE}/settings/feedback` },
   { view: 'fds2-admin-prd', path: `${FDS_BASE}/settings/prd` },
   { view: 'fds2-admin-command-logs', path: `${FDS_BASE}/settings/daily-command-logs` },
   { view: 'fds2-admin-usage', path: `${FDS_BASE}/settings/usage` },

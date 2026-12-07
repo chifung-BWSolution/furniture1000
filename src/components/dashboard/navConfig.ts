@@ -5,7 +5,7 @@ import {
   BookOpenText, ListChecks, Gauge, Copy,
   Building2, BarChart2, Map, LogIn, Mail, FolderTree, History,
   UserCog, ClipboardList, CircleDollarSign, Truck, PackageCheck, Film, Monitor,
-  Briefcase, Phone, Landmark, Heart, Combine, Presentation,
+  Briefcase, Phone, Landmark, Heart, Combine, Presentation, MessageSquare,
   type LucideIcon,
 } from 'lucide-react';
 import { type PrimarySection, type ViewType } from '@/types/product';
@@ -181,6 +181,7 @@ export const NAV_CONFIG: PrimaryItem[] = [
       { view: 'fds2-admin-dev-cost', label: '開發成本', icon: CircleDollarSign, adminOnly: true },
       { view: 'fds2-admin-email', label: '電郵通知', icon: Mail, adminOnly: true },
       { view: 'fds2-admin-skp-workers', label: 'SKP Worker', icon: Monitor, visibleTo: SKP_WORKER_ROLES },
+      { view: 'fds2-admin-feedback', label: '意見反饋', icon: MessageSquare, adminOnly: true },
     ],
   },
   {
@@ -242,6 +243,7 @@ export const ADMIN_ONLY_VIEWS: ViewType[] = [
   'fds2-admin-users',
   'fds2-admin-logins',
   'fds2-admin-settings',
+  'fds2-admin-feedback',
   'fds2-admin-prd',
   'fds2-admin-command-logs',
   'fds2-admin-usage',
@@ -350,6 +352,7 @@ export function navItemIsActive(itemView: ViewType, currentView: ViewType): bool
 
 /** FDS 2.0 views implemented directly, not as a placeholder and not a legacy redirect. */
 const DIRECT_IMPLEMENTED_VIEWS = new Set<ViewType>([
+  'fds2-admin-feedback',
   'fds2-quote-reference',
   'fds2-quote-email-settings',
   'fds2-procurement-rfqs',

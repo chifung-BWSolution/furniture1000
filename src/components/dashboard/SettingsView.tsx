@@ -28,7 +28,6 @@ import {
   ImageIcon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { FeedbackInbox } from './SystemFeedback';
 import { DEFAULT_GEMINI_MODEL } from '@/lib/geminiModel';
 
 interface SettingsViewProps {
@@ -233,7 +232,6 @@ export function SettingsView({ settings, onUpdateSettings }: SettingsViewProps) 
           Configure your Shopify connection and AI preferences
         </p>
       </motion.div>
-      <FeedbackInbox />
 
       {/* Shopify Connection */}
       <motion.div

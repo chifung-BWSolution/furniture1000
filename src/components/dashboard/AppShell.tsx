@@ -70,6 +70,7 @@ import { TopBar } from "./TopBar";
 import { DashboardView } from "./DashboardView";
 import { ProductTableView } from "./ProductTableView";
 import { SettingsView } from "./SettingsView";
+import { FeedbackInbox } from "./SystemFeedback";
 import { PublishModal } from "./PublishModal";
 import { FurnitureGroupCheckView } from "./publish/FurnitureGroupCheckView";
 import { ReadyToPublishView } from "./publish/ReadyToPublishView";
@@ -1179,6 +1180,7 @@ function AppShellContent() {
       );
     }
     if (store.currentView === 'fds2-admin-email') return <EmailNotificationsView />;
+    if (store.currentView === 'fds2-admin-feedback') return !roleLoading && isAdmin ? <FeedbackInbox /> : null;
     if (store.currentView === 'fds2-admin-skp-workers') return <SkpWorkersView />;
     if (store.currentView === 'fds2-cases-orders') return <CaseOrdersView />;
     if (store.currentView === 'fds2-cases-photos') return <CasePhotosView />;
