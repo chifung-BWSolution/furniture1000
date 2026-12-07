@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthProvider';
 import { usePmsStaffName } from '@/hooks/use-pms-staff-name';
 import { usePlatformRole } from '@/hooks/use-platform-role';
 import { Button } from '@/components/ui/button';
+import { SystemFeedbackButton } from './SystemFeedback';
 import { FdsLogo } from '@/components/brand/FdsLogo';
 import { NavInk } from '@/components/motion/NavInk';
 
@@ -90,6 +91,7 @@ export function PrimaryTopNav({
 
       {user && (
         <div className="ml-4 flex shrink-0 items-center gap-3 border-l border-shell-border pl-4">
+          <SystemFeedbackButton pageLabel={activeSection} />
           <span className="hidden max-w-[180px] truncate text-xs text-shell-muted sm:inline">
             {staffName ?? user.email}
           </span>
