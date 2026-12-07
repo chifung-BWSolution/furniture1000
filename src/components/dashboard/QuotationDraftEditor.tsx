@@ -2,6 +2,7 @@ import { autoFurniturePlacements, assignFurniturePosition, saveFurnitureSelectio
 import { ProductPlacementPicker, FurniturePlacementDialog } from './QuoteFurniturePlacement';
 import { DEFAULT_LAYOUT_STYLE, detectedLayoutNotes, generateZoneLayoutImage, layoutZones, type LayoutReview, type LayoutRenderProgress, type LayoutRenderRevision, type LayoutZone } from '@/lib/quoteLayoutRender';
 import { Button } from '@/components/ui/button';
+import { inviteWorkflowRating } from './WorkflowRatingNotice';
 import { confirm } from '@/components/ui/confirm-dialog';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { QuoteLayoutRenderDialog } from './QuoteLayoutRenderDialog';
@@ -5847,6 +5848,7 @@ export function QuotationDraftEditor({
           description: `${result.quoteId} · 版本 ${result.version}`,
         },
       );
+      if (!existingQuote?.quoteUuid && result.version === "v1") inviteWorkflowRating(user?.id);
       onQuotePersisted?.(result);
       return true;
     } catch (err: unknown) {

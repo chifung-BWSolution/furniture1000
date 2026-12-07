@@ -65,6 +65,7 @@ import {
 } from "@/lib/appSectionRoutes";
 import { SidebarNav } from "./SidebarNav";
 import { PrimaryTopNav } from "./PrimaryTopNav";
+import { WorkflowRatingNotice } from "./WorkflowRatingNotice";
 import { TopBar } from "./TopBar";
 import { DashboardView } from "./DashboardView";
 import { ProductTableView } from "./ProductTableView";
@@ -1668,6 +1669,7 @@ function AppShellContent() {
           : undefined
       }
     >
+      <WorkflowRatingNotice />
       <PrimaryTopNav
         activeSection={activeSection}
         onSectionChange={handleSectionChange}
