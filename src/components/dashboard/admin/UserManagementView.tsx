@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { UserCog, UserPlus, Check, X, Power, Mail, Loader2, RefreshCw } from 'lucide-react';
 import {
-  ROLE_META, PERMISSIONS, ROLE_PERMISSIONS,
+  PERMISSIONS, ROLE_PERMISSIONS, rolePresentation,
   type PlatformUser, type UserRole,
 } from '@/constants/analytics-mock';
 import {
@@ -14,6 +14,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/components/ui/empty-state';
 
 const ROLE_OPTIONS: UserRole[] = ['admin', 'uploader', 'pm', 'designer', 'client'];
+const PERMISSION_ROLES: UserRole[] = [...ROLE_OPTIONS, 'supplier'];
+
+function isUserRole(role: string): role is UserRole {
+  return (PERMISSION_ROLES as string[]).includes(role);
+}
+
+/** Keep the current role selectable when it is outside the staff/client list (e.g. 廠家). */
+function rolesForUser(role: string): string[] {
+  if (!role || (ROLE_OPTIONS as string[]).includes(role)) return ROLE_OPTIONS;
+  return [...ROLE_OPTIONS, role];
+}
 
 function fmt(d: string) {
   const x = new Date(d);
@@ -62,7 +73,7 @@ export function UserManagementView() {
     setUsers((prevUsers) => prevUsers.map((u) => (u.id === id ? { ...u, role } : u)));
     const res = await updatePlatformUserProfile(id, { role });
     if (res.ok) {
-      toast.success('已更新角色', { description: ROLE_META[role].label });
+      toast.success('已更新角色', { description: rolePresentation(role).label });
     } else {
       if (prev) {
         setUsers((prevUsers) => prevUsers.map((u) => (u.id === id ? { ...u, role: prev } : u)));
@@ -145,12 +156,14 @@ export function UserManagementView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {users.map((u) => (
+                  {users.map((u) => {
+                    const roleMeta = rolePresentation(u.role);
+                    return (
                     <tr key={u.id} className="hover:bg-muted/30">
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 font-display text-[12px] font-bold text-primary">
-                            {(u.name || u.email).slice(0, 1)}
+                            {(u.name || u.email || '?').slice(0, 1)}
                           </div>
                           <div>
                             <p className="font-body text-[13px] font-medium text-foreground">{u.name}</p>
@@ -160,18 +173,20 @@ export function UserManagementView() {
                       </td>
                       <td className="px-3 py-2.5">
                         <Select
-                          value={u.role}
-                          onValueChange={(value) => void changeRole(u.id, value as UserRole)}
+                          value={u.role || undefined}
+                          onValueChange={(value) => {
+                            if (isUserRole(value)) void changeRole(u.id, value);
+                          }}
                         >
                           <SelectTrigger
                             aria-label={`${u.name || u.email} 的角色`}
-                            className={cn('h-auto w-auto gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium [&>svg]:h-3 [&>svg]:w-3 [&>svg]:opacity-60', ROLE_META[u.role].className)}
+                            className={cn('h-auto w-auto gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium [&>svg]:h-3 [&>svg]:w-3 [&>svg]:opacity-60', roleMeta.className)}
                           >
-                            <SelectValue />
+                            <SelectValue placeholder={roleMeta.label} />
                           </SelectTrigger>
                           <SelectContent>
-                            {ROLE_OPTIONS.map((r) => (
-                              <SelectItem key={r} value={r}>{ROLE_META[r].label}</SelectItem>
+                            {rolesForUser(u.role).map((r) => (
+                              <SelectItem key={r} value={r}>{rolePresentation(r).label}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -193,7 +208,8 @@ export function UserManagementView() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}
@@ -203,14 +219,14 @@ export function UserManagementView() {
             <div className="flex items-center justify-between border-b border-border px-5 py-3">
               <h3 className="font-display text-sm font-bold">角色權限設定</h3>
               <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
-                {ROLE_OPTIONS.map((r) => (
+                {PERMISSION_ROLES.map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => setPermRole(r)}
                     className={cn('rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors', permRole === r ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
                   >
-                    {ROLE_META[r].label}
+                    {rolePresentation(r).label}
                   </button>
                 ))}
               </div>
@@ -274,7 +290,7 @@ export function UserManagementView() {
                   onClick={() => setInviteRole(r)}
                   className={cn('rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors', inviteRole === r ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground')}
                 >
-                  {ROLE_META[r].label}
+                  {rolePresentation(r).label}
                 </button>
               ))}
             </div>

@@ -187,7 +187,7 @@ export const MOCK_CATEGORY_SHARE = [
 // ----------------------------------------------------------------------------
 // 設定 — 用戶管理 (user management)
 // ----------------------------------------------------------------------------
-export type UserRole = 'admin' | 'uploader' | 'pm' | 'designer' | 'client';
+export type UserRole = 'admin' | 'uploader' | 'pm' | 'designer' | 'client' | 'supplier';
 export interface PlatformUser {
   id: string;
   name: string;
@@ -202,7 +202,22 @@ export const ROLE_META: Record<UserRole, { label: string; className: string }> =
   pm: { label: '項目經理', className: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30' },
   designer: { label: '設計師', className: 'bg-amber-500/15 text-amber-600 border-amber-500/30' },
   client: { label: '客戶', className: 'bg-slate-500/15 text-slate-600 border-slate-500/30' },
+  supplier: { label: '廠家', className: 'bg-violet-500/15 text-violet-600 border-violet-500/30' },
 };
+
+const UNKNOWN_ROLE_META = {
+  label: '未設定',
+  className: 'bg-muted text-muted-foreground border-border',
+};
+
+/** Badge label/colors for a profile role. Unknown values stay visible and do not throw. */
+export function rolePresentation(role: string | null | undefined): { label: string; className: string } {
+  if (role && Object.prototype.hasOwnProperty.call(ROLE_META, role)) {
+    return ROLE_META[role as UserRole];
+  }
+  const label = role?.trim();
+  return label ? { label, className: UNKNOWN_ROLE_META.className } : UNKNOWN_ROLE_META;
+}
 // permission matrix: role × capability
 export const PERMISSIONS = ['查看產品', '編輯產品', '上架發佈', '管理報價', '查看成本', '管理用戶'];
 export const ROLE_PERMISSIONS: Record<UserRole, boolean[]> = {
@@ -211,6 +226,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, boolean[]> = {
   pm: [true, true, false, true, false, false],
   designer: [true, true, false, false, false, false],
   client: [true, false, false, false, false, false],
+  supplier: [true, false, false, false, false, false],
 };
 
 // ----------------------------------------------------------------------------
