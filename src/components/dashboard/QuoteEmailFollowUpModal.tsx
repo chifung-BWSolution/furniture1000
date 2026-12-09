@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { History, Loader2, Mail, Plus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
+import { Check, Copy, History, Loader2, Mail, Plus, Sparkles, StopCircle, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -130,7 +130,9 @@ export function QuoteEmailFollowUpModal({
   const [emailFooter, setEmailFooter] = useState<QuoteEmailFooterText | null>(null);
   const [pmSenderName, setPmSenderName] = useState('');
   const [viewHistoryOpen, setViewHistoryOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const viewHistoryButtonRef = useRef<HTMLButtonElement>(null);
+  const copyResetTimerRef = useRef<number | null>(null);
   const subjectEditedRef = useRef(false);
   const highlightsEditedRef = useRef(false);
   const draftRunIdRef = useRef(0);
@@ -454,6 +456,68 @@ export function QuoteEmailFollowUpModal({
     } catch (err) {
       setError(quoteEmailErrorMessage(err, errorLocale));
       return false;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyEmailContent = async () => {
+    setPreviewSubject(subject);
+    setPreviewGreeting(greeting);
+    setPreviewHighlights(productHighlights);
+    setPreviewIntro(intro);
+    setPreviewSections(sections);
+    const latestEmail = buildQuoteCustomerEmail({
+      kind: 'manual',
+      quoteId: quote?.quoteId || '',
+      version: effectiveVersion,
+      clientName: effectiveClientName,
+      clientIndustry: contactSource.clientIndustry,
+      subjectOverride: subject,
+      productTitle,
+      productHighlights,
+      greeting,
+      locale,
+      footer: emailFooter,
+      introText: intro,
+      customSections: sections,
+      itemCount: visibleCount ?? status?.item_count ?? 0,
+      totalAmount: status?.total_amount ?? 0,
+      sampleItems: status?.sample_items ?? null,
+      previewItems,
+      shareUrl: quoteUrl,
+      deliveryDetails: locale === 'en'
+        ? (contactSource.deliveryDetailsEn || contactSource.deliveryDetails)
+        : contactSource.deliveryDetails,
+      paymentTerms: locale === 'en'
+        ? (contactSource.paymentTermsEn || contactSource.paymentTerms)
+        : contactSource.paymentTerms,
+      warrantyTerms: locale === 'en'
+        ? (contactSource.warrantyTermsEn || contactSource.warrantyTerms)
+        : contactSource.warrantyTerms,
+      validityDays: contactSource.validityDays,
+      pmName: effectivePmName,
+      contactPhone: phone,
+    });
+    try {
+      await navigator.clipboard.writeText(latestEmail.text);
+      setCopied(true);
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+      copyResetTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyResetTimerRef.current = null;
+      }, 2000);
+      toast.success(tx('已複製電郵內容', 'Email content copied'));
+    } catch {
+      toast.error(tx('複製失敗，請手動複製', 'Could not copy email content'));
     }
   };
 
@@ -786,21 +850,33 @@ export function QuoteEmailFollowUpModal({
         </div>
         <aside className="flex min-h-[28rem] flex-col overflow-hidden rounded-xl border bg-white lg:min-h-0">
           <div className="border-b bg-slate-50 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-slate-900">{tx('客戶收到的郵件', 'Email the customer receives')}</p>
-              <div className="flex gap-1">
-                {(Object.entries(QUOTE_EMAIL_LOCALES) as [QuoteEmailLocale, string][]).map(([key, label]) => (
-                  <Button
-                    key={key}
-                    type="button"
-                    size="sm"
-                    variant={locale === key ? 'default' : 'outline'}
-                    className="h-7 px-2 text-xs"
-                    onClick={() => chooseLocale(key)}
-                  >
-                    {en ? (key === 'en' ? 'English' : key === 'zh-Hans' ? 'Simplified' : 'Traditional') : label}
-                  </Button>
-                ))}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1 px-2.5 text-xs"
+                  onClick={handleCopyEmailContent}
+                >
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? tx('已複製', 'Copied') : tx('複製電郵內容', 'Copy email')}
+                </Button>
+                <div className="flex gap-1">
+                  {(Object.entries(QUOTE_EMAIL_LOCALES) as [QuoteEmailLocale, string][]).map(([key, label]) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      size="sm"
+                      variant={locale === key ? 'default' : 'outline'}
+                      className="h-7 px-2 text-xs"
+                      onClick={() => chooseLocale(key)}
+                    >
+                      {en ? (key === 'en' ? 'English' : key === 'zh-Hans' ? 'Simplified' : 'Traditional') : label}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
             {aiDrafting ? (
