@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { FURNITURE_PRODUCTION_REF, projectRefFromUrl } from "../_shared/pmsProject.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,7 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
@@ -66,7 +67,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = typeof body.action === "string" ? body.action.trim() : "";
-  if (!["register_session", "verify_session", "clear_session"].includes(action)) {
+  if (!["register_session", "verify_session", "clear_session", "open_pms"].includes(action)) {
     return jsonResponse({ error: "invalid_session_action" }, 400);
   }
 
@@ -74,6 +75,10 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: "session_guard_failed" }, 500);
+  }
+  const openingPms = action === "open_pms";
+  if (openingPms && projectRefFromUrl(supabaseUrl) !== FURNITURE_PRODUCTION_REF) {
+    return jsonResponse({ error: "pms_sso_unavailable" }, 403);
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -102,7 +107,7 @@ Deno.serve(async (req: Request) => {
   const { data, error } = await admin.rpc("fds_check_login_session", {
     p_user_id: userData.user.id,
     p_auth_session_id: authSessionId,
-    p_action: action,
+    p_action: openingPms ? "verify_session" : action,
     p_ip: extractClientIp(req.headers),
     p_user_agent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
     p_email: userData.user.email ?? null,
@@ -114,6 +119,35 @@ Deno.serve(async (req: Request) => {
   if (error) {
     console.warn("[fds-session-guard] rpc failed:", error.message);
     return jsonResponse({ error: "session_guard_failed" }, 500);
+  }
+
+  if (openingPms) {
+    if (data?.valid !== true || !userData.user.email) {
+      return jsonResponse({ error: "fds_session_invalid" }, 403);
+    }
+    const secret = Deno.env.get("PMS_SSO_SHARED_SECRET");
+    if (!secret) return jsonResponse({ error: "pms_sso_unavailable" }, 503);
+
+    try {
+      const response = await fetch("https://bwteam-project.com/api/bwf/sso/mint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-pms-sso-secret": secret },
+        body: JSON.stringify({ userId: userData.user.id, email: userData.user.email }),
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.status === 403) {
+        return jsonResponse({ error: "pms_account_unavailable" }, 403);
+      }
+      if (!response.ok) return jsonResponse({ error: "pms_sso_unavailable" }, 502);
+      const { tokenHash } = await response.json();
+      if (typeof tokenHash !== "string" || !tokenHash) {
+        return jsonResponse({ error: "pms_sso_unavailable" }, 502);
+      }
+      return jsonResponse({ tokenHash });
+    } catch {
+      return jsonResponse({ error: "pms_sso_unavailable" }, 502);
+    }
   }
 
   return jsonResponse(data ?? { ok: true, valid: true });

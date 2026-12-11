@@ -1,5 +1,7 @@
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
 import { LogOut } from 'lucide-react';
+import { toast } from 'sonner';
 import { NAV_CONFIG, type PrimaryItem } from './navConfig';
 import { type PrimarySection } from '@/types/product';
 import { useAuth } from '@/contexts/AuthProvider';
@@ -9,6 +11,11 @@ import { Button } from '@/components/ui/button';
 import { SystemFeedbackButton } from './SystemFeedback';
 import { FdsLogo } from '@/components/brand/FdsLogo';
 import { NavInk } from '@/components/motion/NavInk';
+import { supabase } from '@/lib/supabase';
+import { FURNITURE_PRODUCTION_REF, projectRefFromUrl } from '@/lib/pmsProject';
+
+const opensProductionPms =
+  projectRefFromUrl(import.meta.env.VITE_SUPABASE_URL ?? '') === FURNITURE_PRODUCTION_REF;
 
 interface PrimaryTopNavProps {
   activeSection: PrimarySection;
@@ -25,6 +32,7 @@ export function PrimaryTopNav({
   hiddenSections = [],
 }: PrimaryTopNavProps) {
   const { user, signOut } = useAuth();
+  const [openingPms, setOpeningPms] = useState(false);
   const staffName = usePmsStaffName(user?.id);
   const { profileRole } = usePlatformRole();
   const role = (profileRole ?? '').toLowerCase();
@@ -36,6 +44,37 @@ export function PrimaryTopNav({
     }
     return true;
   });
+
+  const openPms = async () => {
+    setOpeningPms(true);
+    try {
+      const { data, error } = await supabase.functions.invoke<{ tokenHash: string }>(
+        'supabase-functions-fds-session-guard',
+        { body: { action: 'open_pms', protocol: 'auth-session' } },
+      );
+      if (error || !data?.tokenHash) throw error ?? new Error('Missing PMS SSO token');
+
+      const form = document.createElement('form');
+      form.action = 'https://bwteam-project.com/api/bwf/sso/return';
+      form.method = 'POST';
+      const token = document.createElement('input');
+      token.type = 'hidden';
+      token.name = 'token_hash';
+      token.value = data.tokenHash;
+      form.append(token);
+      document.body.append(form);
+      try {
+        form.submit();
+      } finally {
+        form.remove();
+      }
+    } catch {
+      toast.error('未能開啟 PMS，請稍後重試。');
+    } finally {
+      setOpeningPms(false);
+    }
+  };
+
   return (
     <header className="zone-top-nav sticky top-0 z-40 flex h-[56px] shrink-0 items-center border-b border-shell-border bg-shell px-3 text-shell-foreground sm:h-[68px] sm:px-6">
       {/* Logo */}
@@ -91,6 +130,27 @@ export function PrimaryTopNav({
 
       {user && (
         <div className="ml-4 flex shrink-0 items-center gap-3 border-l border-shell-border pl-4">
+          {!clientOnly && opensProductionPms && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 px-2 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground"
+              disabled={openingPms}
+              onClick={() => void openPms()}
+              aria-label="開啟 PMS"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-block h-[15px] w-3 shrink-0 bg-current"
+                style={{
+                  mask: 'url(/images/pms-logo-mark.png) center / contain no-repeat',
+                  WebkitMask: 'url(/images/pms-logo-mark.png) center / contain no-repeat',
+                }}
+              />
+              PMS
+            </Button>
+          )}
           <SystemFeedbackButton pageLabel={activeSection} />
           <span className="hidden max-w-[180px] truncate text-xs text-shell-muted sm:inline">
             {staffName ?? user.email}
