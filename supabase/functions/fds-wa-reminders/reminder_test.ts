@@ -31,7 +31,7 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
   assert(text.includes("安裝安排： 12 月 17 日 上午/下午到場，預計需時約 1 日。"), "Missing installer slot");
   assert(text.includes("完工後我哋會安排清理並帶走所有包裝垃圾。"), "Missing cleanup line");
   assert(text.includes("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！"), "Missing closing");
-  assert(text.includes("謝謝支持！\n\n了解更多或瀏覽最新產品目錄，歡迎訪問：www.bwoffice.asia"), "Catalogue link should be its own paragraph");
+  assert(text.includes("謝謝支持！\n\n了解更多或瀏覽最新產品目錄，歡迎訪問：\n\nwww.bwoffice.asia"), "Catalogue link should be its own paragraph");
   assert(!text.includes("14:00"), "Clock time should be morning or afternoon");
 });
 

@@ -136,7 +136,8 @@ export function reminderText(s: Schedule, install: boolean | null, copy: { conta
     lines.push("安裝安排： " + visit + duration + "。煩請預先清空安裝位置，完工後我哋會安排清理並帶走所有包裝垃圾。");
   }
   lines.push("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！");
-  lines.push("了解更多或瀏覽最新產品目錄，歡迎訪問：www.bwoffice.asia");
+  lines.push("了解更多或瀏覽最新產品目錄，歡迎訪問：");
+  lines.push("www.bwoffice.asia");
   return lines.join("\n\n");
 }
 
