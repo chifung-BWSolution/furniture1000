@@ -50,7 +50,7 @@ function minutes(clock: string) {
   return Number.isInteger(hour) && Number.isInteger(minute) ? hour * 60 + minute : NaN;
 }
 
-/** 上午／下午 follows the delivery window. A window crossing noon stays 上午/下午. */
+/** Morning, afternoon, or a window that crosses noon. */
 export function dayPeriod(start: string | null, end: string | null) {
   if (!start || !end) return "";
   const from = minutes(start);
@@ -71,7 +71,7 @@ export function hkTomorrow(day: string, now: Date) {
 function whenLabel(day: string, start: string | null, end: string | null, now: Date) {
   const period = dayPeriod(start, end);
   const date = monthDay(day) + (period ? " " + period : "");
-  return hkTomorrow(day, now) ? "明天（" + date + "）" : date;
+  return hkTomorrow(day, now) ? "聽日（" + date + "）" : date;
 }
 
 export function contactSalutation(name: string | null | undefined) {
@@ -122,21 +122,21 @@ export function installSpanDays(start: string | null, end: string | null) {
 export function reminderText(s: Schedule, install: boolean | null, copy: { contactName?: string | null; projectCode?: string | null; pieces: number | null; installDays: number | null }, now = new Date()) {
   const withInstall = install !== false;
   const delivery = whenLabel(s.delivery_day, s.delivery_from, s.delivery_to, now);
-  const pieces = copy.pieces != null ? "，約 " + copy.pieces + " 件" : "";
+  const pieces = copy.pieces != null ? "，大約 " + copy.pieces + " 件" : "";
   const project = copy.projectCode && /^[A-Za-z0-9._/-]{1,64}$/.test(copy.projectCode) ? "（" + copy.projectCode + "）" : "";
-  const deliveryLine = "送貨安排： " + delivery + "送達" + pieces + "。請安排人員簽收並預留搬運通道，收貨時核對件數及檢查外箱（如有缺損請即場告知送貨員並拍照回覆）。" +
-    (withInstall ? "貨品請保留原包裝並放於接近安裝的位置，留待師傅拆箱。" : "");
+  const deliveryLine = "送貨：" + delivery + "送到" + pieces + "。麻煩安排人收貨，預留搬運通道。收貨時對一對件數同檢查外箱，如果有缺件或者損壞，請即場同送貨員講，並影相回覆我哋。" +
+    (withInstall ? "貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。" : "");
   const lines = [
-    contactSalutation(copy.contactName) + "，您好！這是 BW 的" + (withInstall ? "送貨及安裝" : "送貨") + "提醒" + project + "，詳情如下：",
+    contactSalutation(copy.contactName) + "，你好！我哋係 BW，提提你" + (withInstall ? "送貨同安裝" : "送貨") + project + "：",
     deliveryLine,
   ];
   if (withInstall) {
-    const visit = s.installer_day ? whenLabel(s.installer_day, s.installer_from, s.installer_to, now) + "到場" : "到場日期稍後確認";
-    const duration = copy.installDays != null ? "，預計需時約 " + copy.installDays + " 日" : "";
-    lines.push("安裝安排： " + visit + duration + "。煩請預先清空安裝位置，完工後我哋會安排清理並帶走所有包裝垃圾。");
+    const visit = s.installer_day ? whenLabel(s.installer_day, s.installer_from, s.installer_to, now) + "到" : "師傅幾時到，稍後再同你確認";
+    const duration = copy.installDays != null ? "，預計大約要 " + copy.installDays + " 日" : "";
+    lines.push("安裝：" + visit + duration + "。麻煩預先清空安裝位置。做完之後，我哋會執拾並帶走所有包裝垃圾。");
   }
-  lines.push("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！");
-  lines.push("了解更多或瀏覽最新產品目錄，歡迎訪問：");
+  lines.push("如果要改安排或者有問題，回覆呢個訊息就得。多謝！");
+  lines.push("想睇多啲或者最新產品目錄，歡迎瀏覽：");
   lines.push("www.bwoffice.asia");
   return lines.join("\n\n");
 }

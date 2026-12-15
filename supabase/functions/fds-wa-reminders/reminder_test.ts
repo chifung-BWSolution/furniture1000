@@ -24,14 +24,14 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
     { contactName: "梁小姐", projectCode: "BWF-OB26-231", pieces: 7, installDays: 1 },
     new Date("2026-12-15T02:00:00Z"),
   );
-  assert(text.startsWith("梁小姐，您好！這是 BW 的送貨及安裝提醒（BWF-OB26-231），詳情如下：\n\n"), "Missing BW greeting");
-  assert(text.includes("送貨安排： 明天（12 月 16 日 下午）送達，約 7 件。"), "Missing delivery slot and waybill count");
-  assert(text.includes("收貨時核對件數及檢查外箱（如有缺損請即場告知送貨員並拍照回覆）。"), "Missing inspection instructions");
-  assert(text.includes("貨品請保留原包裝並放於接近安裝的位置，留待師傅拆箱。"), "Missing packaging instructions");
-  assert(text.includes("安裝安排： 12 月 17 日 上午/下午到場，預計需時約 1 日。"), "Missing installer slot");
-  assert(text.includes("完工後我哋會安排清理並帶走所有包裝垃圾。"), "Missing cleanup line");
-  assert(text.includes("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！"), "Missing closing");
-  assert(text.includes("謝謝支持！\n\n了解更多或瀏覽最新產品目錄，歡迎訪問：\n\nwww.bwoffice.asia"), "Catalogue link should be its own paragraph");
+  assert(text.startsWith("梁小姐，你好！我哋係 BW，提提你送貨同安裝（BWF-OB26-231）：\n\n"), "Missing BW greeting");
+  assert(text.includes("送貨：聽日（12 月 16 日 下午）送到，大約 7 件。"), "Missing delivery slot and waybill count");
+  assert(text.includes("收貨時對一對件數同檢查外箱，如果有缺件或者損壞，請即場同送貨員講，並影相回覆我哋。"), "Missing inspection instructions");
+  assert(text.includes("貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。"), "Missing packaging instructions");
+  assert(text.includes("安裝：12 月 17 日 上午/下午到，預計大約要 1 日。"), "Missing installer slot");
+  assert(text.includes("做完之後，我哋會執拾並帶走所有包裝垃圾。"), "Missing cleanup line");
+  assert(text.includes("如果要改安排或者有問題，回覆呢個訊息就得。多謝！"), "Missing closing");
+  assert(text.includes("多謝！\n\n想睇多啲或者最新產品目錄，歡迎瀏覽：\n\nwww.bwoffice.asia"), "Catalogue link should be its own paragraph");
   assert(!text.includes("14:00"), "Clock time should be morning or afternoon");
 });
 
@@ -49,11 +49,11 @@ Deno.test("reminderText states TBD when installation is needed without installer
     { contactName: "Anita Tong", projectCode: "BWF-NGO26-113", pieces: null, installDays: null },
     new Date("2026-12-15T02:00:00Z"),
   );
-  assert(text.startsWith("Anita Tong 先生／小姐，您好！這是 BW 的送貨及安裝提醒（BWF-NGO26-113），詳情如下："), "Unknown gender keeps both titles");
-  assert(text.includes("送貨安排： 明天（12 月 16 日）送達。"), "Missing delivery day without invented piece count");
-  assert(!text.includes("約 "), "Missing waybill count must be omitted");
-  assert(text.includes("貨品請保留原包裝並放於接近安裝的位置，留待師傅拆箱。"), "Missing packaging instructions");
-  assert(text.includes("安裝安排： 到場日期稍後確認。"), "Missing TBD installer notice");
+  assert(text.startsWith("Anita Tong 先生／小姐，你好！我哋係 BW，提提你送貨同安裝（BWF-NGO26-113）："), "Unknown gender keeps both titles");
+  assert(text.includes("送貨：聽日（12 月 16 日）送到。"), "Missing delivery day without invented piece count");
+  assert(!text.includes("大約 "), "Missing waybill count must be omitted");
+  assert(text.includes("貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。"), "Missing packaging instructions");
+  assert(text.includes("安裝：師傅幾時到，稍後再同你確認。"), "Missing TBD installer notice");
 });
 
 Deno.test("reminderText omits installer instructions when delivery-only", () => {
@@ -70,10 +70,10 @@ Deno.test("reminderText omits installer instructions when delivery-only", () => 
     { contactName: "葉生", projectCode: "BWF-NGO26-091", pieces: 4, installDays: null },
     new Date("2026-12-15T02:00:00Z"),
   );
-  assert(text.includes("葉生，您好！這是 BW 的送貨提醒（BWF-NGO26-091），詳情如下："), "Cantonese 生 is already a title");
-  assert(text.includes("明天（12 月 16 日 上午）送達，約 4 件。"), "Morning window and waybill count");
-  assert(!text.includes("留待師傅拆箱"), "Should not include installer unboxing line");
-  assert(!text.includes("安裝安排"), "Should not mention installation");
+  assert(text.includes("葉生，你好！我哋係 BW，提提你送貨（BWF-NGO26-091）："), "Cantonese 生 is already a title");
+  assert(text.includes("聽日（12 月 16 日 上午）送到，大約 4 件。"), "Morning window and waybill count");
+  assert(!text.includes("等師傅嚟到先拆箱"), "Should not include installer unboxing line");
+  assert(!text.includes("安裝："), "Should not mention installation");
 });
 
 Deno.test("waybill piece count ignores order quantity and ambiguous shipments", () => {
