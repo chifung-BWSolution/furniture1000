@@ -164,3 +164,7 @@ verify_jwt = false
 [functions.supabase-functions-quote-reference-image]
 verify_jwt = false
 entrypoint = "./functions/quote-reference-image/index.ts"
+
+# Server-only pg_cron worker, authenticated via fds_worker_verify_secret.
+[functions.fds-wa-reminders]
+verify_jwt = false
