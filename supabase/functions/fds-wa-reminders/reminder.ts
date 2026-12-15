@@ -135,7 +135,7 @@ export function reminderText(s: Schedule, install: boolean | null, copy: { conta
   const withInstall = install !== false;
   const delivery = whenLabel(s.delivery_day, s.delivery_from, s.delivery_to, now);
   const pieces = copy.pieces != null ? "，約 " + copy.pieces + " 件" : "";
-  const project = copy.projectCode && /^[A-Za-z0-9._/-]{1,64}$/.test(copy.projectCode) ? "，項目編號 " + copy.projectCode : "";
+  const project = copy.projectCode && /^[A-Za-z0-9._/-]{1,64}$/.test(copy.projectCode) ? "（" + copy.projectCode + "）" : "";
   const deliveryLine = "送貨安排： " + delivery + "送達" + pieces + "。請安排人員簽收並預留搬運通道，收貨時核對件數及檢查外箱（如有缺損請即場告知送貨員並拍照回覆）。" +
     (withInstall ? "貨品請保留原包裝並放於接近安裝的位置，留待師傅拆箱。" : "");
   const lines = [
