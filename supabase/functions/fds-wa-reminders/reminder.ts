@@ -131,14 +131,15 @@ export function installSpanDays(start: string | null, end: string | null) {
   return gap + 1;
 }
 
-export function reminderText(s: Schedule, install: boolean | null, copy: { contactName?: string | null; pieces: number | null; installDays: number | null }, now = new Date()) {
+export function reminderText(s: Schedule, install: boolean | null, copy: { contactName?: string | null; projectCode?: string | null; pieces: number | null; installDays: number | null }, now = new Date()) {
   const withInstall = install !== false;
   const delivery = whenLabel(s.delivery_day, s.delivery_from, s.delivery_to, now);
   const pieces = copy.pieces != null ? "，約 " + copy.pieces + " 件" : "";
+  const project = copy.projectCode && /^[A-Za-z0-9._/-]{1,64}$/.test(copy.projectCode) ? "，項目編號 " + copy.projectCode : "";
   const deliveryLine = "送貨安排： " + delivery + "送達" + pieces + "。請安排人員簽收並預留搬運通道，收貨時核對件數及檢查外箱（如有缺損請即場告知送貨員並拍照回覆）。" +
     (withInstall ? "貨品請保留原包裝並放於接近安裝的位置，留待師傅拆箱。" : "");
   const lines = [
-    contactSalutation(copy.contactName) + "，您好！這是 BW 的" + (withInstall ? "送貨及安裝" : "送貨") + "提醒，詳情如下：",
+    contactSalutation(copy.contactName) + "，您好！這是 BW 的" + (withInstall ? "送貨及安裝" : "送貨") + "提醒" + project + "，詳情如下：",
     deliveryLine,
   ];
   if (withInstall) {
@@ -174,6 +175,7 @@ export async function prepare(d: Delivery, o: Order | null, lines: WaybillLine[]
       const withInstall = install !== false;
       return {digits,text:reminderText(d,install,{
         contactName:c.customer_name,
+        projectCode:p.project_code,
         pieces:piecesForDelivery(lines,d.delivery_day),
         installDays:withInstall ? installSpanDays(d.installer_day,o.complete_installation_date_est) : null,
       })};

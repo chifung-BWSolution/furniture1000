@@ -58,7 +58,7 @@ Deno.serve(async req=>{
       const text=reminderText({
         delivery_day:deliveryDay,delivery_from:null,delivery_to:null,
         installer_day:installerDay,installer_from:null,installer_to:null,
-      },install,{contactName:customer?.customer_name,pieces,installDays:install!==false?installSpanDays(installerDay,chosen.complete_installation_date_est):null});
+      },install,{contactName:customer?.customer_name,projectCode,pieces,installDays:install!==false?installSpanDays(installerDay,chosen.complete_installation_date_est):null});
       const result=await send(base,key,phone,text);
       return Response.json({state:result.status,http_status:result.http_status,message_id:result.message_id??null,project_code:projectCode,pieces,delivery_day:deliveryDay},{status:result.status==="sent"?200:502});
     }
