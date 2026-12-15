@@ -1,4 +1,4 @@
-import { bridge, contactSalutation, dayPeriod, phoneHash, piecesForDelivery, prepare, reminderText, send, type Delivery, type Order } from "./reminder.ts";
+import { bridge, contactSalutation, dayPeriod, installSpanDays, phoneHash, piecesForDelivery, prepare, reminderText, send, type Delivery, type Order } from "./reminder.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -31,7 +31,7 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
   assert(text.includes("安裝安排： 12 月 17 日 上午/下午到場，預計需時約 1 日。"), "Missing installer slot");
   assert(text.includes("完工後我哋會安排清理並帶走所有包裝垃圾。"), "Missing cleanup line");
   assert(text.includes("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！"), "Missing closing");
-  assert(text.includes("www.bwoffice.asia"), "Missing catalogue link");
+  assert(text.includes("謝謝支持！\n\n了解更多或瀏覽最新產品目錄，歡迎訪問：www.bwoffice.asia"), "Catalogue link should be its own paragraph");
   assert(!text.includes("14:00"), "Clock time should be morning or afternoon");
 });
 
@@ -80,7 +80,10 @@ Deno.test("waybill piece count ignores order quantity and ambiguous shipments", 
   assertEquals(dayPeriod("14:00:00", "17:00:00"), "下午");
   assertEquals(dayPeriod("10:00:00", "13:00:00"), "上午/下午");
   assertEquals(contactSalutation("Mr.Ramsey Lam"), "Mr.Ramsey Lam");
-  assertEquals(piecesForDelivery([{ service_date: "2026-11-26", description: "骆克道353号台 7" }], "2026-12-10"), 7);
+  assertEquals(installSpanDays("2026-12-10", "2026-12-10"), null);
+  assertEquals(installSpanDays("2026-12-16", "2026-12-17"), 2);
+  assertEquals(piecesForDelivery([{ service_date: "2026-11-26", description: "骆克道353号台 7" }], "2026-12-10"), null);
+  assertEquals(piecesForDelivery([{ service_date: "2026-12-10", description: "骆克道353号台 7" }], "2026-12-10"), 7);
   assertEquals(piecesForDelivery([
     { service_date: "2026-11-08", description: "九龙邮政大厦台 17" },
     { service_date: "2026-11-09", description: "九龙邮政大厦柜 3" },

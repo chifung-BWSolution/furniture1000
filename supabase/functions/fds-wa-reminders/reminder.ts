@@ -98,9 +98,8 @@ function dayGap(a: string, b: string) {
 }
 
 /**
- * Piece count comes only from the logistics waybill for this delivery.
- * Order quantity is a different unit and must not fill this number.
- * One shipment date matching the delivery is used; several unrelated dates are left blank.
+ * Piece count comes only from the logistics waybill on the same delivery day.
+ * A sheet from another date is a different shipment. Order quantity is not a substitute.
  */
 export function piecesForDelivery(lines: WaybillLine[], deliveryDay: string) {
   const parsed = lines.flatMap(line => {
@@ -108,26 +107,15 @@ export function piecesForDelivery(lines: WaybillLine[], deliveryDay: string) {
     const day = line.service_date?.slice(0, 10) ?? "";
     return count && /^\d{4}-\d{2}-\d{2}$/.test(day) ? [{ day, count }] : [];
   });
-  const sum = (rows: { count: number }[]) => rows.reduce((total, row) => total + row.count, 0);
   const sameDay = parsed.filter(row => row.day === deliveryDay);
-  if (sameDay.length) return sum(sameDay);
-  const days = [...new Set(parsed.map(row => row.day))];
-  if (days.length === 1) {
-    const gap = dayGap(days[0], deliveryDay);
-    return gap != null && Math.abs(gap) <= 21 ? sum(parsed) : null;
-  }
-  const near = days.filter(day => {
-    const gap = dayGap(day, deliveryDay);
-    return gap != null && Math.abs(gap) <= 7;
-  });
-  if (near.length !== 1) return null;
-  return sum(parsed.filter(row => row.day === near[0]));
+  if (!sameDay.length) return null;
+  return sameDay.reduce((total, row) => total + row.count, 0);
 }
 
 export function installSpanDays(start: string | null, end: string | null) {
   if (!start || !end) return null;
   const gap = dayGap(end.slice(0, 10), start.slice(0, 10));
-  if (gap == null || gap < 0 || gap > 30) return null;
+  if (gap == null || gap <= 0 || gap > 30) return null;
   return gap + 1;
 }
 
@@ -147,7 +135,8 @@ export function reminderText(s: Schedule, install: boolean | null, copy: { conta
     const duration = copy.installDays != null ? "，預計需時約 " + copy.installDays + " 日" : "";
     lines.push("安裝安排： " + visit + duration + "。煩請預先清空安裝位置，完工後我哋會安排清理並帶走所有包裝垃圾。");
   }
-  lines.push("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！\n了解更多或瀏覽最新產品目錄，歡迎訪問：www.bwoffice.asia");
+  lines.push("如需更改安排或有任何疑問，歡迎隨時回覆此訊息。謝謝支持！");
+  lines.push("了解更多或瀏覽最新產品目錄，歡迎訪問：www.bwoffice.asia");
   return lines.join("\n\n");
 }
 
