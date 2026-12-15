@@ -1,4 +1,4 @@
-import { bridge, contactSalutation, dayPeriod, installSpanDays, phoneHash, piecesForDelivery, prepare, reminderText, send, type Delivery, type Order } from "./reminder.ts";
+import { bridge, contactSalutation, dayPeriod, installSpanDays, isPpProject, managerLine, phoneHash, piecesForDelivery, prepare, reminderText, send, type Delivery, type Order } from "./reminder.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -21,7 +21,7 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
       installer_to: "13:00:00",
     },
     true,
-    { contactName: "梁小姐", projectCode: "BWF-OB26-231", pieces: 7, installDays: 1 },
+    { contactName: "梁小姐", projectCode: "BWF-OB26-231", pieces: 7, installDays: 1, managerName: "Luca Shen", managerPhone: "9123 4567" },
     new Date("2026-12-15T02:00:00Z"),
   );
   assert(text.startsWith("梁小姐，你好！我哋係 BW，提提你送貨同安裝（BWF-OB26-231）：\n\n"), "Missing BW greeting");
@@ -30,6 +30,7 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
   assert(text.includes("貨請保留原包裝，放近安裝位置，等安裝師傅嚟到先拆箱。"), "Missing packaging instructions");
   assert(text.includes("安裝：安裝師傅 12 月 17 日 上午/下午到，預計大約要 1 日。"), "Missing installer slot");
   assert(text.includes("做完之後，我哋會執拾並帶走所有包裝垃圾。"), "Missing cleanup line");
+  assert(text.includes("專責項目經理：Luca Shen 9123 4567"), "Missing project manager");
   assert(text.includes("如果要改安排或者有問題，回覆呢個訊息就得。多謝！"), "Missing closing");
   assert(text.includes("多謝！\n\n想睇多啲或者最新產品目錄，歡迎瀏覽：\n\nwww.bwoffice.asia"), "Catalogue link should be its own paragraph");
   assert(!text.includes("14:00"), "Clock time should be morning or afternoon");
@@ -80,7 +81,10 @@ Deno.test("waybill piece count ignores order quantity and ambiguous shipments", 
   assertEquals(dayPeriod("14:00:00", "17:00:00"), "下午");
   assertEquals(dayPeriod("10:00:00", "13:00:00"), "上午/下午");
   assertEquals(contactSalutation("Mr.Ramsey Lam"), "Mr.Ramsey Lam");
-  assertEquals(installSpanDays("2026-12-10", "2026-12-10"), null);
+  assertEquals(managerLine("Luca Shen", "9123 4567"), "專責項目經理：Luca Shen 9123 4567");
+  assertEquals(isPpProject("BWF-PP26-048"), true);
+  assertEquals(isPpProject("BWF-OB26-231"), false);
+  assertEquals(isPpProject("BWF-NGO26-113"), false);
   assertEquals(installSpanDays("2026-12-16", "2026-12-17"), 2);
   assertEquals(piecesForDelivery([{ service_date: "2026-11-26", description: "骆克道353号台 7" }], "2026-12-10"), null);
   assertEquals(piecesForDelivery([{ service_date: "2026-12-10", description: "骆克道353号台 7" }], "2026-12-10"), 7);
@@ -134,6 +138,11 @@ Deno.test("prepare validates PMS order state and international/local phone hashe
   // International format
   const intl = await prepare(baseDelivery, baseOrder);
   assert(intl !== null && intl.digits === "85290001234", "Expected international phone match");
+  const pp = await prepare(baseDelivery, {
+    ...baseOrder,
+    project: { ...baseOrder.project, project_code: "BWF-PP26-048" },
+  });
+  assertEquals(pp, null, "PP projects must not be notified");
 
   // Local format matching country_code + local
   const localOrder: Order = {

@@ -1,6 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 import {pmsProjectUrl,pmsServiceRoleKey,FURNITURE_PRODUCTION_REF} from "../_shared/pmsProject.ts";
-import {installSpanDays,piecesForDelivery,prepare,reminderText,send,bridge,type Delivery,type Order,type WaybillLine} from "./reminder.ts";
+import {installSpanDays,isPpProject,piecesForDelivery,prepare,reminderText,send,bridge,type Delivery,type Order,type WaybillLine} from "./reminder.ts";
 
 const env=(name:string)=>Deno.env.get(name)?.trim()??"";
 async function waybillLines(pms:ReturnType<typeof createClient>,p2:string|null|undefined):Promise<WaybillLine[]>{
@@ -40,9 +40,10 @@ Deno.serve(async req=>{
       const projectCode=typeof body.project_code==="string"?body.project_code.trim():"";
       if(!/^[A-Za-z0-9._/-]{1,64}$/.test(projectCode)) return json(400,"invalid_project_code");
       const pms=createClient(pmsProjectUrl(),pmsServiceRoleKey());
-      const project=await pms.from("bwf_projects").select("id,project_code,p2_code,customer:customers!fk_bwf_projects_customer_id(customer_name)")
+      const project=await pms.from("bwf_projects").select("id,project_code,p2_code,customer:customers!fk_bwf_projects_customer_id(customer_name),main_pm:staff!fk_bwf_projects_main_pm_id(name,work_phone)")
         .eq("project_code",projectCode).maybeSingle();
       if(project.error || !project.data) return json(404,"project");
+      if(isPpProject(project.data.project_code ?? "")) return json(200,"pp_skipped");
       const orders=await pms.from("bwf_orders").select("site_arrival_date_est,complete_installation_date_est,installer_needed,o_delivery_target")
         .eq("bwf_project_id",project.data.id).limit(30);
       if(orders.error) return json(502,"orders");
@@ -55,10 +56,11 @@ Deno.serve(async req=>{
       const installerDay=install!==false && chosen.complete_installation_date_est?chosen.complete_installation_date_est.slice(0,10):null;
       const pieces=piecesForDelivery(lines,deliveryDay);
       const customer=project.data.customer as unknown as {customer_name?:string|null}|null;
+      const pm=project.data.main_pm as unknown as {name?:string|null;work_phone?:string|null}|null;
       const text=reminderText({
         delivery_day:deliveryDay,delivery_from:null,delivery_to:null,
         installer_day:installerDay,installer_from:null,installer_to:null,
-      },install,{contactName:customer?.customer_name,projectCode,pieces,installDays:install!==false?installSpanDays(installerDay,chosen.complete_installation_date_est):null});
+      },install,{contactName:customer?.customer_name,projectCode,pieces,installDays:install!==false?installSpanDays(installerDay,chosen.complete_installation_date_est):null,managerName:pm?.name,managerPhone:pm?.work_phone});
       const result=await send(base,key,phone,text);
       return Response.json({state:result.status,http_status:result.http_status,message_id:result.message_id??null,project_code:projectCode,pieces,delivery_day:deliveryDay},{status:result.status==="sent"?200:502});
     }
@@ -89,17 +91,18 @@ Deno.serve(async req=>{
       if(Date.now()-start>35000) break;
       const d=job.delivery as unknown as Delivery;
       const order=await pms.from("bwf_orders").select(
-        "site_arrival_date_est,site_arrival_date,complete_installation_date,complete_installation_date_est,o_order_status,o_delivery_target,installer_needed,project:bwf_projects!fk_bwf_orders_bwf_project_id(status,project_code,p2_code,customer:customers!fk_bwf_projects_customer_id(id,status,customer_name,phone_display,phone_number_a,phone_number_b))"
+        "site_arrival_date_est,site_arrival_date,complete_installation_date,complete_installation_date_est,o_order_status,o_delivery_target,installer_needed,project:bwf_projects!fk_bwf_orders_bwf_project_id(status,project_code,p2_code,customer:customers!fk_bwf_projects_customer_id(id,status,customer_name,phone_display,phone_number_a,phone_number_b),main_pm:staff!fk_bwf_projects_main_pm_id(name,work_phone))"
       ).eq("id",d.order_id).maybeSingle().throwOnError();
       const loaded=order.data as unknown as Order|null;
       const lines=await waybillLines(pms,loaded?.project?.p2_code);
-      const message=await prepare(d,loaded,lines);
+      const pp=Boolean(loaded?.project?.project_code && isPpProject(loaded.project.project_code));
+      const message=pp?null:await prepare(d,loaded,lines);
       if(message && restrict && !allow.includes(message.digits)) continue;
       const claimed=await db.rpc("fds_wa_claim",{p_id:job.id,p_revision:d.revision,
         p_mask:message?"***"+message.digits.slice(-4):null}).throwOnError();
       if(!claimed.data) continue;
       const result=message?await send(base,key,message.digits,message.text):
-        {status:"closed",http_status:null,reason:"pms_mismatch"};
+        {status:"closed",http_status:null,reason:pp?"pp_excluded":"pms_mismatch"};
       const exhausted=result.status==="offline" && job.attempts>=2;
       state=exhausted?"blocked":result.status;
       await db.from("fds_wa_reminders").update({...result,status:state,
