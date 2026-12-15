@@ -27,8 +27,8 @@ Deno.test("reminderText formats delivery, handling instructions, and confirmed i
   assert(text.startsWith("梁小姐，你好！我哋係 BW，提提你送貨同安裝（BWF-OB26-231）：\n\n"), "Missing BW greeting");
   assert(text.includes("送貨：聽日（12 月 16 日 下午）送到，大約 7 件。"), "Missing delivery slot and waybill count");
   assert(text.includes("收貨時對一對件數同檢查外箱，如果有缺件或者損壞，請即場同送貨員講，並影相回覆我哋。"), "Missing inspection instructions");
-  assert(text.includes("貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。"), "Missing packaging instructions");
-  assert(text.includes("安裝：12 月 17 日 上午/下午到，預計大約要 1 日。"), "Missing installer slot");
+  assert(text.includes("貨請保留原包裝，放近安裝位置，等安裝師傅嚟到先拆箱。"), "Missing packaging instructions");
+  assert(text.includes("安裝：安裝師傅 12 月 17 日 上午/下午到，預計大約要 1 日。"), "Missing installer slot");
   assert(text.includes("做完之後，我哋會執拾並帶走所有包裝垃圾。"), "Missing cleanup line");
   assert(text.includes("如果要改安排或者有問題，回覆呢個訊息就得。多謝！"), "Missing closing");
   assert(text.includes("多謝！\n\n想睇多啲或者最新產品目錄，歡迎瀏覽：\n\nwww.bwoffice.asia"), "Catalogue link should be its own paragraph");
@@ -52,8 +52,8 @@ Deno.test("reminderText states TBD when installation is needed without installer
   assert(text.startsWith("Anita Tong 先生／小姐，你好！我哋係 BW，提提你送貨同安裝（BWF-NGO26-113）："), "Unknown gender keeps both titles");
   assert(text.includes("送貨：聽日（12 月 16 日）送到。"), "Missing delivery day without invented piece count");
   assert(!text.includes("大約 "), "Missing waybill count must be omitted");
-  assert(text.includes("貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。"), "Missing packaging instructions");
-  assert(text.includes("安裝：師傅幾時到，稍後再同你確認。"), "Missing TBD installer notice");
+  assert(text.includes("貨請保留原包裝，放近安裝位置，等安裝師傅嚟到先拆箱。"), "Missing packaging instructions");
+  assert(text.includes("安裝：安裝師傅幾時到，稍後再同你確認。"), "Missing TBD installer notice");
 });
 
 Deno.test("reminderText omits installer instructions when delivery-only", () => {
@@ -72,7 +72,7 @@ Deno.test("reminderText omits installer instructions when delivery-only", () => 
   );
   assert(text.includes("葉生，你好！我哋係 BW，提提你送貨（BWF-NGO26-091）："), "Cantonese 生 is already a title");
   assert(text.includes("聽日（12 月 16 日 上午）送到，大約 4 件。"), "Morning window and waybill count");
-  assert(!text.includes("等師傅嚟到先拆箱"), "Should not include installer unboxing line");
+  assert(!text.includes("等安裝師傅嚟到先拆箱"), "Should not include installer unboxing line");
   assert(!text.includes("安裝："), "Should not mention installation");
 });
 

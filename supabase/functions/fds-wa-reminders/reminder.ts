@@ -125,13 +125,13 @@ export function reminderText(s: Schedule, install: boolean | null, copy: { conta
   const pieces = copy.pieces != null ? "，大約 " + copy.pieces + " 件" : "";
   const project = copy.projectCode && /^[A-Za-z0-9._/-]{1,64}$/.test(copy.projectCode) ? "（" + copy.projectCode + "）" : "";
   const deliveryLine = "送貨：" + delivery + "送到" + pieces + "。麻煩安排人收貨，預留搬運通道。收貨時對一對件數同檢查外箱，如果有缺件或者損壞，請即場同送貨員講，並影相回覆我哋。" +
-    (withInstall ? "貨請保留原包裝，放近安裝位置，等師傅嚟到先拆箱。" : "");
+    (withInstall ? "貨請保留原包裝，放近安裝位置，等安裝師傅嚟到先拆箱。" : "");
   const lines = [
     contactSalutation(copy.contactName) + "，你好！我哋係 BW，提提你" + (withInstall ? "送貨同安裝" : "送貨") + project + "：",
     deliveryLine,
   ];
   if (withInstall) {
-    const visit = s.installer_day ? whenLabel(s.installer_day, s.installer_from, s.installer_to, now) + "到" : "師傅幾時到，稍後再同你確認";
+    const visit = s.installer_day ? "安裝師傅 " + whenLabel(s.installer_day, s.installer_from, s.installer_to, now) + "到" : "安裝師傅幾時到，稍後再同你確認";
     const duration = copy.installDays != null ? "，預計大約要 " + copy.installDays + " 日" : "";
     lines.push("安裝：" + visit + duration + "。麻煩預先清空安裝位置。做完之後，我哋會執拾並帶走所有包裝垃圾。");
   }
