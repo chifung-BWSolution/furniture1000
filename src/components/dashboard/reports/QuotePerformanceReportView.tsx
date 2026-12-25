@@ -35,7 +35,6 @@ import {
   type QuotePerformanceDetailItem,
   type QuotePerformanceEmailPreview,
   type QuotePerformanceReport,
-  type WindowMetrics,
 } from '@/lib/quotePerformance';
 
 const moneyFmt = new Intl.NumberFormat('zh-HK', {
@@ -80,32 +79,6 @@ function OutcomeBadge({ outcome }: { outcome: QuotePerformanceDetailItem['outcom
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  sub,
-  tone = 'default',
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: 'default' | 'teal' | 'amber';
-}) {
-  const valueClass =
-    tone === 'teal'
-      ? 'text-teal-700 dark:text-teal-300'
-      : tone === 'amber'
-        ? 'text-amber-700 dark:text-amber-300'
-        : 'text-foreground';
-  return (
-    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1.5 text-2xl font-bold tabular-nums ${valueClass}`}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-muted-foreground tabular-nums">{sub}</p>}
-    </div>
-  );
-}
-
 export function QuotePerformanceReportView({ isAdmin = false }: { isAdmin?: boolean }) {
   const [report, setReport] = useState<QuotePerformanceReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -146,8 +119,6 @@ export function QuotePerformanceReportView({ isAdmin = false }: { isAdmin?: bool
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
-
-  const activeTotals: WindowMetrics | undefined = report?.totals[selectedWindow];
 
   const chartData = useMemo(() => {
     if (!report) return [];
@@ -265,59 +236,6 @@ export function QuotePerformanceReportView({ isAdmin = false }: { isAdmin?: bool
 
         {report && report.staff.length > 0 && (
           <>
-            <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <ToggleGroup
-                type="single"
-                value={selectedWindow}
-                onValueChange={(value) => {
-                  if (value) setSelectedWindow(value);
-                }}
-                aria-label="選擇統計周期"
-                className="flex-wrap justify-start"
-              >
-                {PERFORMANCE_WINDOWS.map((days) => (
-                  <ToggleGroupItem
-                    key={days}
-                    value={String(days)}
-                    variant="outline"
-                    size="sm"
-                    className="tabular-nums"
-                  >
-                    {days} 天
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <span className="text-xs text-muted-foreground">
-                以下摘要與圖表顯示近 {selectedWindow} 天
-              </span>
-            </section>
-
-            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <MetricCard
-                label={`總報價數（${selectedWindow} 天）`}
-                value={countFmt.format(activeTotals?.quoted ?? 0)}
-                sub={`現職 ${report.staff.length} 位同事合計`}
-              />
-              <MetricCard
-                label={`成交數量（${selectedWindow} 天）`}
-                value={countFmt.format(activeTotals?.won ?? 0)}
-                sub={`未成交 ${countFmt.format(activeTotals?.lost ?? 0)}`}
-                tone="teal"
-              />
-              <MetricCard
-                label={`整體 Hit Rate（${selectedWindow} 天）`}
-                value={formatRate(activeTotals?.hit_rate)}
-                sub={`${countFmt.format(activeTotals?.won ?? 0)} / ${countFmt.format(activeTotals?.quoted ?? 0)}`}
-                tone="teal"
-              />
-              <MetricCard
-                label={`跟進中（${selectedWindow} 天）`}
-                value={countFmt.format(activeTotals?.pending ?? 0)}
-                sub="尚未結案或轉項"
-                tone="amber"
-              />
-            </section>
-
             <section className="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 md:px-6">
                 <h2 className="text-base font-semibold">
@@ -412,6 +330,33 @@ export function QuotePerformanceReportView({ isAdmin = false }: { isAdmin?: bool
                   </TableRow>
                 </TableFooter>
               </Table>
+            </section>
+
+            <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <ToggleGroup
+                type="single"
+                value={selectedWindow}
+                onValueChange={(value) => {
+                  if (value) setSelectedWindow(value);
+                }}
+                aria-label="選擇圖表與明細周期"
+                className="flex-wrap justify-start"
+              >
+                {PERFORMANCE_WINDOWS.map((days) => (
+                  <ToggleGroupItem
+                    key={days}
+                    value={String(days)}
+                    variant="outline"
+                    size="sm"
+                    className="tabular-nums"
+                  >
+                    {days} 天
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <span className="text-xs text-muted-foreground">
+                以下圖表與明細顯示近 {selectedWindow} 天
+              </span>
             </section>
 
             <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -535,14 +480,24 @@ export function QuotePerformanceReportView({ isAdmin = false }: { isAdmin?: bool
                       {item.pitching_code || '—'}
                     </TableCell>
                     <TableCell className="max-w-[260px]">
-                      <div className="truncate font-medium">
-                        {item.pitching_name || '未命名項目'}
-                      </div>
-                      {item.customer_name && (
-                        <div className="truncate text-xs text-muted-foreground">
-                          {item.customer_name}
-                        </div>
-                      )}
+                      {(() => {
+                        const primaryName =
+                          item.pitching_name?.trim() ||
+                          item.customer_name?.trim() ||
+                          item.pitching_code?.trim() ||
+                          '未命名項目';
+                        const secondaryCustomer = item.customer_name?.trim();
+                        return (
+                          <>
+                            <div className="truncate font-medium">{primaryName}</div>
+                            {secondaryCustomer && secondaryCustomer !== primaryName && (
+                              <div className="truncate text-xs text-muted-foreground">
+                                {secondaryCustomer}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{item.pm_name}</TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">

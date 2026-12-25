@@ -241,7 +241,7 @@ async function loadQuotePerformanceReport(
     const [projRes, quoteRes] = await Promise.all([
       pmsAdmin
         .from("bwf_projects")
-        .select("id, bwf_pitching_id, created_date")
+        .select("id, bwf_pitching_id, created_date, project_name")
         .in("bwf_pitching_id", chunk),
       admin
         .from("bwf_quote")
@@ -259,6 +259,7 @@ async function loadQuotePerformanceReport(
         id: String(p.id),
         bwf_pitching_id: p.bwf_pitching_id ? String(p.bwf_pitching_id) : null,
         created_date: p.created_date ? String(p.created_date) : null,
+        project_name: p.project_name ? String(p.project_name).trim() : null,
       });
     }
 

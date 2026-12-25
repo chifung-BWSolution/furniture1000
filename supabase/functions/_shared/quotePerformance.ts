@@ -27,6 +27,7 @@ export type RawProjectRow = {
   id: string;
   bwf_pitching_id: string | null;
   created_date?: string | null;
+  project_name?: string | null;
 };
 
 export type QuotePerformanceOutcome = "won" | "pending" | "lost";
@@ -140,13 +141,18 @@ export function computeQuotePerformanceReport(input: {
     });
   }
 
-  // Earliest project created_date per pitching_id.
+  // Earliest project created_date and fallback project_name per pitching_id.
   const convertedAtByPitchingId = new Map<string, string>();
+  const projectNameByPitchingId = new Map<string, string>();
   const convertedPitchingIds = new Set<string>();
   for (const proj of input.projects) {
     const pid = proj.bwf_pitching_id?.trim();
     if (!pid) continue;
     convertedPitchingIds.add(pid);
+    const projectName = proj.project_name?.trim();
+    if (projectName && !projectNameByPitchingId.has(pid)) {
+      projectNameByPitchingId.set(pid, projectName);
+    }
     const created = proj.created_date ? String(proj.created_date).trim() : "";
     if (!created) continue;
     const existing = convertedAtByPitchingId.get(pid);
@@ -231,11 +237,16 @@ export function computeQuotePerformanceReport(input: {
       }
     }
 
+    const customerName = p.customer_name?.trim() || null;
     details.push({
       id: p.id,
       pitching_code: p.pitching_code?.trim() || null,
-      pitching_name: p.pitching_name?.trim() || null,
-      customer_name: p.customer_name?.trim() || null,
+      pitching_name:
+        p.pitching_name?.trim() ||
+        projectNameByPitchingId.get(p.id) ||
+        customerName ||
+        null,
+      customer_name: customerName,
       pm_id: pm.id,
       pm_name: pm.name,
       quoted_on: quotedOn,

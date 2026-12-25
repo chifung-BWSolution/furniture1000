@@ -90,7 +90,10 @@ test('email builder renders all 5 staff and all 6 windows', () => {
   });
 
   const email = buildQuotePerformanceEmail(report, { isTest: true });
-  assert.match(email.subject, /^\[測試\] \[FDS\] 報價表現週報 · 2026-12-25$/);
+  assert.equal(email.subject, '【FDS 測試】報價表現週報（2026-12-25）');
+  assert.ok(email.html.includes('BW Furniture'), 'HTML missing brand name');
+  assert.ok(email.html.includes('bwf-logo.png'), 'HTML missing brand logo');
+  assert.ok(email.text.includes('BW Furniture'), 'Text missing footer');
   for (const s of STAFF) {
     assert.ok(email.html.includes(s.name), `HTML missing ${s.name}`);
     assert.ok(email.text.includes(s.name), `Text missing ${s.name}`);
@@ -101,4 +104,44 @@ test('email builder renders all 5 staff and all 6 windows', () => {
   }
   assert.ok(email.html.includes('100.0%'));
   assert.ok(email.html.includes('1 / 1'));
+});
+
+test('detail item name falls back to project_name then customer_name when pitching_name is null', () => {
+  const report = computeQuotePerformanceReport({
+    staff: STAFF,
+    asOf: new Date('2026-12-25T02:00:00Z'),
+    pitchings: [
+      {
+        id: 'p-proj',
+        pitching_code: 'BWF-OB26-270',
+        pitching_name: null,
+        customer_name: 'BT Digital Solutions Sam',
+        main_pm_id: 'pm-2',
+        enquiry_date: '2026-12-16T00:00:00+08:00',
+        pitching_stages: 'Confirmed Project',
+      },
+      {
+        id: 'p-cust',
+        pitching_code: 'BWF-PP26-056',
+        pitching_name: null,
+        customer_name: 'Muse Office - 歐小姐',
+        main_pm_id: 'pm-2',
+        enquiry_date: '2026-11-30T00:00:00+08:00',
+        pitching_stages: 'Enquiry',
+      },
+    ],
+    projects: [
+      {
+        id: 'pr-1',
+        bwf_pitching_id: 'p-proj',
+        created_date: '2026-12-23T00:00:00Z',
+        project_name: 'BT Digital Solutions 項目名稱',
+      },
+    ],
+  });
+
+  const projItem = report.details.find((d) => d.id === 'p-proj');
+  const custItem = report.details.find((d) => d.id === 'p-cust');
+  assert.equal(projItem?.pitching_name, 'BT Digital Solutions 項目名稱');
+  assert.equal(custItem?.pitching_name, 'Muse Office - 歐小姐');
 });
