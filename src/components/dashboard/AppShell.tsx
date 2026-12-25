@@ -141,6 +141,9 @@ const FactoryReportView = lazy(() =>
 const QuoteCostReportView = lazy(() =>
   import("./reports/QuoteCostReportView").then((mod) => ({ default: mod.QuoteCostReportView }))
 );
+const QuotePerformanceReportView = lazy(() =>
+  import("./reports/QuotePerformanceReportView").then((mod) => ({ default: mod.QuotePerformanceReportView }))
+);
 const ProductReportView = lazy(() =>
   import("./reports/ProductReportView").then((mod) => ({ default: mod.ProductReportView }))
 );
@@ -1431,6 +1434,8 @@ function AppShellContent() {
         return <PublishedProductsView mode="price-audit" />;
       case "report-quote-cost":
         return <QuoteCostReportView />;
+      case "report-quote-performance":
+        return <QuotePerformanceReportView isAdmin={isAdmin} />;
       case "report-factory":
         return <FactoryReportView />;
       case "report-product":

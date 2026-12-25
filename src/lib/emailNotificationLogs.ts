@@ -22,6 +22,7 @@ export const EMAIL_TYPE_LABELS: Record<string, string> = {
   client_login: '客戶登入通知',
   daily_report: '每日動態報告',
   factory_upload: '廠家上載通知',
+  quote_performance_weekly: '每週報價表現匯報',
 };
 
 type LogRow = {

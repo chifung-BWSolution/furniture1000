@@ -47,6 +47,7 @@ const VIEW_PATHS: { view: ViewType; path: string }[] = [
 
   { view: 'report-factory', path: `${REPORTS_BASE}/factory` },
   { view: 'report-product', path: `${REPORTS_BASE}/product` },
+  { view: 'report-quote-performance', path: `${REPORTS_BASE}/quote-performance` },
   { view: 'upload-product-log', path: `${REPORTS_BASE}/upload-product-log` },
   /** Legacy 銷售報告 → 廠家報告 */
   { view: 'report-sales', path: `${REPORTS_BASE}/factory` },
@@ -105,6 +106,7 @@ const VIEW_PATHS: { view: ViewType; path: string }[] = [
   { view: 'fds2-report-factory', path: `${FDS_BASE}/reports/factory` },
   { view: 'fds2-report-product', path: `${FDS_BASE}/reports/product` },
   { view: 'fds2-report-quote-cost', path: `${FDS_BASE}/reports/quote-cost` },
+  { view: 'fds2-report-quote-performance', path: `${FDS_BASE}/reports/quote-performance` },
   { view: 'fds2-report-upload-log', path: `${FDS_BASE}/reports/upload-log` },
   { view: 'fds2-admin-users', path: `${FDS_BASE}/settings/users` },
   { view: 'fds2-admin-logins', path: `${FDS_BASE}/settings/login-history` },

@@ -147,6 +147,7 @@ export type ViewType =
   | 'report-factory'
   | 'report-product'
   | 'report-quote-cost'
+  | 'report-quote-performance'
   /** @deprecated Removed — redirects to report-factory */
   | 'report-sales'
   // 設定
@@ -204,6 +205,7 @@ export type ViewType =
   | 'fds2-report-factory'
   | 'fds2-report-product'
   | 'fds2-report-quote-cost'
+  | 'fds2-report-quote-performance'
   | 'fds2-report-upload-log'
   | 'fds2-admin-users'
   | 'fds2-admin-logins'
