@@ -186,7 +186,7 @@ export function TopBar({
         {designSticky.activeContextLine ? (
           <div
             className={cn(
-              'relative mt-2 flex w-full items-center justify-center rounded-lg border px-3 py-2',
+              'relative mt-2 flex w-full flex-col items-center justify-center gap-1 rounded-lg border px-3 py-2 sm:flex-row',
               isQuoteSticky
                 ? 'border-primary/30 bg-primary/10 shadow-[inset_3px_0_0_0_hsl(var(--primary))]'
                 : 'border-border/70 bg-muted/40',
@@ -194,10 +194,10 @@ export function TopBar({
           >
             <p
               className={cn(
-                'min-w-0 px-16 text-center font-display font-bold leading-snug',
+                'min-w-0 px-2 text-center font-display font-bold leading-snug sm:px-16',
                 isQuoteSticky
                   ? 'text-[15px] text-foreground md:text-[17px]'
-                  : 'font-body text-[19px] font-semibold text-foreground md:text-[20px]',
+                  : 'font-body text-[17px] font-semibold text-foreground md:text-[20px]',
               )}
             >
               {isQuoteSticky ? (
@@ -212,7 +212,7 @@ export function TopBar({
             {isQuoteSticky && designSticky.activeSelectionLine ? (
               <p
                 className={cn(
-                  'absolute right-3 top-1/2 -translate-y-1/2 shrink-0 text-[13px] font-semibold md:text-sm',
+                  'shrink-0 text-[13px] font-semibold sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 md:text-sm',
                   designSticky.activeSelectionComplete
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-muted-foreground',
@@ -262,7 +262,7 @@ export function TopBar({
 
       {/* Right — Stats & CTA (only on product catalog views) */}
       {showProductButtons && (
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           {/* Product count pills — 總共產品 / 已選產品 (隱藏待處理產品頁，數字已在工具列顯示) */}
           {currentView !== 'listed-products' && (
             <div className="hidden items-center gap-2 md:flex">
@@ -287,7 +287,7 @@ export function TopBar({
               disabled={isSaving || !hasUnsavedChanges}
               variant={hasUnsavedChanges ? 'default' : 'outline'}
               className={cn(
-                'gap-2 font-display font-bold transition-all duration-300',
+                'gap-1.5 px-2.5 text-xs font-display font-bold transition-all duration-300 sm:gap-2 sm:px-4 sm:text-sm',
                 hasUnsavedChanges && !isSaving && 'bg-emerald-600 hover:bg-emerald-700 text-white',
                 !hasUnsavedChanges && 'opacity-60'
               )}
@@ -307,7 +307,7 @@ export function TopBar({
           {showUploadButton && (
             <div className="flex flex-col items-end gap-1.5">
               {isPublishing && publishProgress && publishProgress.total > 0 && (
-                <div className="w-44">
+                <div className="hidden w-44 sm:block">
                   <div className="mb-1 flex items-center justify-between font-mono-data text-[10px] text-muted-foreground">
                     <span>上傳進度</span>
                     <span className="font-semibold text-primary">
@@ -326,7 +326,7 @@ export function TopBar({
                 onClick={onBulkPublish}
                 disabled={selectedCount === 0 || isPublishing}
                 className={cn(
-                  'relative gap-2 bg-primary font-display font-bold text-primary-foreground transition-all duration-300',
+                  'relative gap-1.5 bg-primary px-2.5 text-xs font-display font-bold text-primary-foreground transition-all duration-300 sm:gap-2 sm:px-4 sm:text-sm',
                   selectedCount > 0 && !isPublishing && 'animate-pulse-glow hover:scale-[0.98] active:scale-[0.96]',
                   (selectedCount === 0 || isPublishing) && 'opacity-60'
                 )}

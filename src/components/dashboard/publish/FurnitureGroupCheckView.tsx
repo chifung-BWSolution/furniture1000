@@ -670,10 +670,10 @@ export function FGProductDetailModal({
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : data ? (
-          <div className="flex flex-1 min-h-0 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
 
             {/* ── Left Panel: Media + Meta ── */}
-            <div className="flex w-[320px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-border p-6 bg-muted/10">
+            <div className="flex w-full shrink-0 flex-col gap-5 border-b border-border bg-muted/10 p-4 md:w-[320px] md:overflow-y-auto md:border-b-0 md:border-r md:p-6">
               {/* Main image */}
               <div className="aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted flex items-center justify-center">
                 {displayImg ? (
@@ -774,7 +774,7 @@ export function FGProductDetailModal({
             </div>
 
             {/* ── Right Panel: Editable Product Info ── */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 space-y-6 p-4 md:overflow-y-auto md:p-6">
 
               {/* 一般資料 */}
               <section className="rounded-xl border border-border bg-card p-5 space-y-4">
@@ -822,7 +822,7 @@ export function FGProductDetailModal({
                   分類 / Collection
                 </div>
                 {/* L1 / L2 / Vendor — product_type + ready_to_shopify.vendor */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">一級分類</label>
                     <Select
@@ -887,7 +887,7 @@ export function FGProductDetailModal({
                   <DollarSign className="h-4 w-4 text-green-500" />
                   價格
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {/* ready_to_shopify.price — 產品價錢 */}
                   <div>
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">售價 (HK$)</label>
@@ -944,7 +944,7 @@ export function FGProductDetailModal({
                 {/* 產品尺寸（長 / 闊 / 高 mm） */}
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">產品尺寸（長 / 闊 / 高 mm）</label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <input className={inputCls} type="number" value={editDimL} onChange={e => setEditDimL(e.target.value)} placeholder="長" />
                     <input className={inputCls} type="number" value={editDimW} onChange={e => setEditDimW(e.target.value)} placeholder="闊" />
                     <input className={inputCls} type="number" value={editDimH} onChange={e => setEditDimH(e.target.value)} placeholder="高" />
@@ -1448,7 +1448,8 @@ export function FurnitureGroupCheckView({ onEnterReadyToPublish }: Props) {
           />
         ) : (
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="w-10 px-4 py-3 text-center border-b border-border/60">
@@ -1548,6 +1549,7 @@ export function FurnitureGroupCheckView({ onEnterReadyToPublish }: Props) {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )}
 

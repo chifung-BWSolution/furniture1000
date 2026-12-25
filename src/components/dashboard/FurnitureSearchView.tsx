@@ -587,7 +587,7 @@ export function FurnitureSearchView({
           value={filters.factory || ALL}
           onValueChange={(v) => patch({ factory: v === ALL ? '' : v })}
         >
-          <SelectTrigger className="h-8 w-44">
+          <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] sm:w-44">
             <SelectValue placeholder="廠家" />
           </SelectTrigger>
           <SelectContent>
@@ -604,7 +604,7 @@ export function FurnitureSearchView({
           value={filters.level1 || ALL}
           onValueChange={(v) => patch({ level1: v === ALL ? '' : v, level2: '' })}
         >
-          <SelectTrigger className="h-8 w-36">
+          <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] sm:w-36">
             <SelectValue placeholder="產品類型" />
           </SelectTrigger>
           <SelectContent>
@@ -622,7 +622,7 @@ export function FurnitureSearchView({
             value={filters.level2 || ALL}
             onValueChange={(v) => patch({ level2: v === ALL ? '' : v })}
           >
-            <SelectTrigger className="h-8 w-36">
+            <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] sm:w-36">
               <SelectValue placeholder="子類別" />
             </SelectTrigger>
             <SelectContent>
@@ -636,7 +636,7 @@ export function FurnitureSearchView({
           </Select>
         )}
 
-        <div className="w-48">
+        <div className="w-full sm:w-48">
           <MultiColorSelector
             value={filters.colors.join(',')}
             onChange={(v) => patch({ colors: v ? v.split(',').filter(Boolean) : [] })}
@@ -651,7 +651,7 @@ export function FurnitureSearchView({
               材質{filters.materialTags.length > 0 && ` (${filters.materialTags.length})`}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-80" align="start">
+          <PopoverContent className="w-[calc(100vw-2rem)] sm:w-80" align="start">
             <div className="flex flex-wrap gap-1.5">
               {MATERIAL_TAG_RULES.map((rule) => {
                 const on = filters.materialTags.includes(rule.tag);
@@ -685,7 +685,7 @@ export function FurnitureSearchView({
               <Ruler className="mr-1 h-3.5 w-3.5" /> 尺寸／價錢
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-80 space-y-3" align="start">
+          <PopoverContent className="w-[calc(100vw-2rem)] space-y-3 sm:w-80" align="start">
             {([
               ['長 L (mm)', 'lMin', 'lMax'],
               ['闊 W (mm)', 'wMin', 'wMax'],

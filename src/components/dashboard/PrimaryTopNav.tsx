@@ -1,8 +1,7 @@
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { LogOut } from 'lucide-react';
-import { toast } from 'sonner';
-import { NAV_CONFIG, type PrimaryItem } from './navConfig';
+import { LogOut, Menu } from 'lucide-react';
+import { NAV_CONFIG, getSection, type PrimaryItem } from './navConfig';
 import { type PrimarySection } from '@/types/product';
 import { useAuth } from '@/contexts/AuthProvider';
 import { usePmsStaffName } from '@/hooks/use-pms-staff-name';
@@ -11,11 +10,7 @@ import { Button } from '@/components/ui/button';
 import { SystemFeedbackButton } from './SystemFeedback';
 import { FdsLogo } from '@/components/brand/FdsLogo';
 import { NavInk } from '@/components/motion/NavInk';
-import { supabase } from '@/lib/supabase';
-import { FURNITURE_PRODUCTION_REF, projectRefFromUrl } from '@/lib/pmsProject';
-
-const opensProductionPms =
-  projectRefFromUrl(import.meta.env.VITE_SUPABASE_URL ?? '') === FURNITURE_PRODUCTION_REF;
+import { launchPmsSso, opensProductionPms } from '@/lib/openPmsSso';
 
 interface PrimaryTopNavProps {
   activeSection: PrimarySection;
@@ -23,6 +18,7 @@ interface PrimaryTopNavProps {
   isConnected?: boolean;
   clientOnly?: boolean;
   hiddenSections?: PrimarySection[];
+  onOpenMobileNav?: () => void;
 }
 
 export function PrimaryTopNav({
@@ -30,12 +26,14 @@ export function PrimaryTopNav({
   onSectionChange,
   clientOnly = false,
   hiddenSections = [],
+  onOpenMobileNav,
 }: PrimaryTopNavProps) {
   const { user, signOut } = useAuth();
   const [openingPms, setOpeningPms] = useState(false);
   const staffName = usePmsStaffName(user?.id);
   const { profileRole } = usePlatformRole();
   const role = (profileRole ?? '').toLowerCase();
+  const activeSectionLabel = getSection(activeSection).label;
   const visibleSections = NAV_CONFIG.filter((p) => {
     if (hiddenSections.includes(p.id)) return false;
     if (clientOnly && p.id !== 'customers') return false;
@@ -48,28 +46,7 @@ export function PrimaryTopNav({
   const openPms = async () => {
     setOpeningPms(true);
     try {
-      const { data, error } = await supabase.functions.invoke<{ tokenHash: string }>(
-        'supabase-functions-fds-session-guard',
-        { body: { action: 'open_pms', protocol: 'auth-session' } },
-      );
-      if (error || !data?.tokenHash) throw error ?? new Error('Missing PMS SSO token');
-
-      const form = document.createElement('form');
-      form.action = 'https://bwteam-project.com/api/bwf/sso/return';
-      form.method = 'POST';
-      const token = document.createElement('input');
-      token.type = 'hidden';
-      token.name = 'token_hash';
-      token.value = data.tokenHash;
-      form.append(token);
-      document.body.append(form);
-      try {
-        form.submit();
-      } finally {
-        form.remove();
-      }
-    } catch {
-      toast.error('未能開啟 PMS，請稍後重試。');
+      await launchPmsSso();
     } finally {
       setOpeningPms(false);
     }
@@ -77,9 +54,24 @@ export function PrimaryTopNav({
 
   return (
     <header className="zone-top-nav sticky top-0 z-40 flex h-[56px] shrink-0 items-center border-b border-shell-border bg-shell px-3 text-shell-foreground sm:h-[68px] sm:px-6">
+      {/* Mobile menu button */}
+      {onOpenMobileNav ? (
+        <button
+          type="button"
+          onClick={onOpenMobileNav}
+          aria-label="開啟主選單"
+          className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-shell-border text-shell-foreground transition-colors hover:bg-shell-accent hover:text-shell-accent-foreground lg:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      ) : null}
+
       {/* Logo */}
-      <div className="mr-3 flex shrink-0 items-center gap-2 sm:mr-8 sm:gap-3">
+      <div className="mr-2 flex min-w-0 shrink items-center gap-2 sm:mr-6 sm:shrink-0 sm:gap-3 lg:mr-8">
         <FdsLogo size="md" />
+        <span className="min-w-0 truncate font-display text-sm font-bold text-shell-foreground sm:hidden">
+          {activeSectionLabel}
+        </span>
         <div className="hidden min-w-0 flex-col sm:flex" style={{ gap: '2px' }}>
           <div
             className="text-shell-foreground"
@@ -99,8 +91,8 @@ export function PrimaryTopNav({
         </div>
       </div>
 
-      {/* Primary nav */}
-      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Primary nav — desktop only; mobile/tablet uses MobileNavDrawer */}
+      <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
         {visibleSections.map((p: PrimaryItem) => {
           const Icon = p.icon;
           const active = p.id === activeSection;
@@ -129,13 +121,13 @@ export function PrimaryTopNav({
       </nav>
 
       {user && (
-        <div className="ml-4 flex shrink-0 items-center gap-3 border-l border-shell-border pl-4">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 lg:ml-4 lg:border-l lg:border-shell-border lg:pl-4">
           {!clientOnly && opensProductionPms && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 gap-1.5 px-2 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground"
+              className="hidden h-8 gap-1.5 px-2 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground sm:inline-flex"
               disabled={openingPms}
               onClick={() => void openPms()}
               aria-label="開啟 PMS"
@@ -151,18 +143,19 @@ export function PrimaryTopNav({
               PMS
             </Button>
           )}
-          <SystemFeedbackButton pageLabel={activeSection} />
-          <span className="hidden max-w-[180px] truncate text-xs text-shell-muted sm:inline">
+          <SystemFeedbackButton pageLabel={activeSection} compactOnMobile />
+          <span className="hidden max-w-[180px] truncate text-xs text-shell-muted xl:inline">
             {staffName ?? user.email}
           </span>
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground"
+            aria-label="登出"
+            className="h-8 gap-1.5 px-2 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground sm:px-3"
             onClick={() => void signOut()}
           >
             <LogOut className="h-3.5 w-3.5" />
-            登出
+            <span className="hidden sm:inline">登出</span>
           </Button>
         </div>
       )}

@@ -593,7 +593,7 @@ export function QuotationListView({
               onValueChange={setPitchingStatusFilter}
             >
               <SelectTrigger
-                className="h-10 w-[168px] shrink-0 rounded-xl border-border bg-card font-body text-sm shadow-sm"
+                className="h-10 min-w-[140px] flex-1 rounded-xl border-border bg-card font-body text-sm shadow-sm sm:w-[168px] sm:flex-none"
                 aria-label="篩選 Pitching 狀態"
               >
                 <SelectValue placeholder="狀態" />
@@ -610,7 +610,7 @@ export function QuotationListView({
             <QuotePmFilter
               value={staffFilter}
               onChange={setStaffFilter}
-              className="h-10 w-[168px] shrink-0 rounded-xl border-border bg-card font-body text-sm shadow-sm"
+              className="h-10 min-w-[140px] flex-1 rounded-xl border-border bg-card font-body text-sm shadow-sm sm:w-[168px] sm:flex-none"
             />
           </>
         }

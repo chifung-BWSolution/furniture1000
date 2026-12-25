@@ -25,7 +25,13 @@ type Row = {
   page_label: string | null; submitter_email: string | null; created_at: string; rating: number | null;
 };
 
-export function SystemFeedbackButton({ pageLabel }: { pageLabel: string }) {
+export function SystemFeedbackButton({
+  pageLabel,
+  compactOnMobile = false,
+}: {
+  pageLabel: string;
+  compactOnMobile?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
   const [urgency, setUrgency] = useState<Urgency>(1);
@@ -101,8 +107,20 @@ export function SystemFeedbackButton({ pageLabel }: { pageLabel: string }) {
   }
 
   return <>
-    <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground" aria-label="提供意見" onClick={() => changeOpen(true)}>
-      <MessageSquarePlus className="h-3.5 w-3.5" />提供意見
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={
+        compactOnMobile
+          ? "h-8 gap-1.5 px-2 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground sm:px-3"
+          : "h-8 gap-1.5 text-xs text-shell-muted hover:bg-shell-accent hover:text-shell-accent-foreground"
+      }
+      aria-label="提供意見"
+      onClick={() => changeOpen(true)}
+    >
+      <MessageSquarePlus className="h-3.5 w-3.5" />
+      <span className={compactOnMobile ? "hidden sm:inline" : undefined}>提供意見</span>
     </Button>
     <Modal
       open={open}

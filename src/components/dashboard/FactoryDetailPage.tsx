@@ -263,9 +263,9 @@ export function FactoryDetailView({
       </div>
 
       {/* Page Body */}
-      <div className="mx-auto max-w-none px-4 md:px-6 py-8">
+      <div className="mx-auto max-w-none px-4 md:px-6 py-6 sm:py-8">
         {/* Hero Row */}
-        <div className="mb-8 flex items-start justify-between gap-6">
+        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
               <Factory className="h-8 w-8 text-primary" />
@@ -311,13 +311,13 @@ export function FactoryDetailView({
         </div>
 
         {/* Tab Nav */}
-        <div className="flex border-b border-border mb-6">
+        <div className="mb-6 flex overflow-x-auto border-b border-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'relative flex items-center gap-1.5 px-5 py-2.5 text-sm font-body transition-colors duration-200 border-b-2 -mb-[1px] border-transparent',
+                'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-2.5 text-sm font-body transition-colors duration-200 border-b-2 -mb-[1px] border-transparent sm:px-5',
                 activeTab === tab.id
                   ? 'text-primary font-medium'
                   : 'text-muted-foreground hover:text-foreground'
@@ -460,7 +460,7 @@ function FactoryInfoTab({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label className="font-mono-data text-[10px] uppercase tracking-widest text-muted-foreground">
             廠家名稱

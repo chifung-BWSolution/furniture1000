@@ -145,7 +145,8 @@ export function UserManagementView() {
                 description="請確認 PMS 用戶已同步，或按上方的「同步」重新載入。"
               />
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-5 py-2.5 text-left font-medium">用戶</th>
@@ -212,13 +213,14 @@ export function UserManagementView() {
                   })}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
               <h3 className="font-display text-sm font-bold">角色權限設定</h3>
-              <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-background p-0.5">
                 {PERMISSION_ROLES.map((r) => (
                   <button
                     key={r}

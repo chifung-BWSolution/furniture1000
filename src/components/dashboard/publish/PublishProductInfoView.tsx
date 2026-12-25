@@ -497,7 +497,7 @@ export function PublishProductInfoView({ focusProductId, onFocusHandled, onCompl
 
       {Toolbar}
 
-      <div className="flex-1 overflow-auto p-8">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         {isLoading ? (
           <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         ) : items.length === 0 ? (

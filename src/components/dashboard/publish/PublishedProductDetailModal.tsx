@@ -689,9 +689,9 @@ export function PublishedProductDetailModal({
           </div>
         </div>
 
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {/* Left: media (primary) + Shopify meta at bottom */}
-          <div className="flex w-[320px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-border p-[22px] bg-muted/10">
+          <div className="flex w-full shrink-0 flex-col gap-4 border-b border-border bg-muted/10 p-4 md:w-[320px] md:overflow-y-auto md:border-b-0 md:border-r md:p-[22px]">
             <div>
               <button
                 type="button"
@@ -790,7 +790,7 @@ export function PublishedProductDetailModal({
           </div>
 
           {/* Right: editable fields */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="flex-1 space-y-6 p-4 md:overflow-y-auto md:p-6">
             <section className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div className="flex items-center gap-2 text-sm font-bold text-foreground">
                 <Package className="h-4 w-4 text-primary" />
@@ -817,7 +817,7 @@ export function PublishedProductDetailModal({
                 <Tag className="h-4 w-4 text-amber-500" />
                 分類 / 廠商
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">一級分類</label>
                   <Select
@@ -964,7 +964,7 @@ export function PublishedProductDetailModal({
                 <DollarSign className="h-4 w-4 text-green-500" />
                 價格
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">售價 (HK$)</label>
                   <input
@@ -1130,7 +1130,7 @@ export function PublishedProductDetailModal({
             {variants.length === 0 && (
               <section className="rounded-xl border border-border bg-card p-5 space-y-3">
                 <div className="text-sm font-bold text-foreground">SKU / 成本</div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">SKU</label>
                     <input
@@ -1264,7 +1264,7 @@ function VariantImagePickerModal({
       {images.length === 0 ? (
         <p className="py-8 text-center text-xs text-muted-foreground">此產品沒有可選媒體圖片</p>
       ) : (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {images.map((src) => {
             const isSelected = selected === src;
             return (

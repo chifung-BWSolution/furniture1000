@@ -64,7 +64,10 @@ import {
   rfqIdFromPath,
 } from "@/lib/appSectionRoutes";
 import { SidebarNav } from "./SidebarNav";
+import { MobileNavDrawer } from "./MobileNavDrawer";
 import { PrimaryTopNav } from "./PrimaryTopNav";
+import { usePmsStaffName } from "@/hooks/use-pms-staff-name";
+import { launchPmsSso, opensProductionPms } from "@/lib/openPmsSso";
 import { WorkflowRatingNotice } from "./WorkflowRatingNotice";
 import { TopBar } from "./TopBar";
 import { DashboardView } from "./DashboardView";
@@ -396,16 +399,26 @@ export function AppShell() {
 
 function AppShellContent() {
   const store = useAppStore();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, signOut } = useAuth();
   const { role: platformRole, profileRole, loading: roleLoading } = usePlatformRole();
   const location = useLocation();
   const navigate = useNavigate();
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [publishModalProducts, setPublishModalProducts] = useState<Product[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  /** Mobile (< lg): section sidebar is an overlay drawer, closed by default. */
+  /** Mobile (< lg): unified navigation drawer, closed by default. */
   const [isMobileLayout, setIsMobileLayout] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [openingPms, setOpeningPms] = useState(false);
+  const mobileStaffName = usePmsStaffName(user?.id);
+  const handleOpenPmsFromDrawer = useCallback(async () => {
+    setOpeningPms(true);
+    try {
+      await launchPmsSso();
+    } finally {
+      setOpeningPms(false);
+    }
+  }, []);
   const reduceMotion = useReducedMotion();
   const [editingQuoteId, setEditingQuoteIdRaw] = useState<string | null>(() => {
     const parsed = parseQuotePathname(location.pathname);
@@ -1682,6 +1695,7 @@ function AppShellContent() {
         onSectionChange={handleSectionChange}
         isConnected={store.settings.isConnected}
         clientOnly={clientOnly}
+        onOpenMobileNav={() => setMobileNavOpen(true)}
       />
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -1702,9 +1716,9 @@ function AppShellContent() {
           />
         ) : null}
 
-        {/* Mobile section nav — overlay drawer, closed by default */}
+        {/* Mobile unified nav — overlay drawer, closed by default, works on every page including Home */}
         <AnimatePresence>
-          {activeSection !== 'home' && isMobileLayout && mobileNavOpen ? (
+          {isMobileLayout && mobileNavOpen ? (
             <motion.div
               key="mobile-section-nav"
               className="fixed inset-0 z-[60] lg:hidden"
@@ -1720,26 +1734,33 @@ function AppShellContent() {
                 onClick={() => setMobileNavOpen(false)}
               />
               <motion.div
-                className="absolute inset-y-0 left-0 flex w-[min(280px,86vw)] max-w-full shadow-2xl"
+                className="absolute inset-y-0 left-0 flex w-[min(300px,86vw)] max-w-full shadow-2xl"
                 initial={reduceMotion ? { opacity: 0 } : { x: '-100%' }}
                 animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
-                transition={{ duration: reduceMotion ? 0.12 : 0.32, ease: inkEase }}
+                exit={reduceMotion ? { opacity: 0 } : { x: '-100%' }}
+                transition={{ duration: reduceMotion ? 0.12 : 0.28, ease: inkEase }}
               >
-                <SidebarNav
+                <MobileNavDrawer
                   activeSection={activeSection}
                   currentView={store.currentView}
                   onViewChange={(view) => {
-                    handleViewChange(view);
+                    void handleViewChange(view);
                     setMobileNavOpen(false);
                   }}
                   isDarkMode={store.isDarkMode}
                   onToggleDarkMode={store.toggleDarkMode}
-                  isCollapsed={false}
-                  onCollapseChange={() => setMobileNavOpen(false)}
                   isAdmin={isAdmin}
                   quoteShareGuest={quoteShareGuestActive}
                   pm={profileRole === 'pm'}
                   profileRole={profileRole}
+                  clientOnly={clientOnly}
+                  onClose={() => setMobileNavOpen(false)}
+                  opensProductionPms={opensProductionPms}
+                  onOpenPms={() => void handleOpenPmsFromDrawer()}
+                  openingPms={openingPms}
+                  staffName={mobileStaffName}
+                  userEmail={user?.email}
+                  onSignOut={() => void signOut()}
                 />
               </motion.div>
             </motion.div>
@@ -1778,9 +1799,7 @@ function AppShellContent() {
           showDarkModeToggle={activeSection === 'home'}
           isDarkMode={store.isDarkMode}
           onToggleDarkMode={store.toggleDarkMode}
-          showMobileNavButton={
-            activeSection !== 'home' && isMobileLayout
-          }
+          showMobileNavButton={false}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
 

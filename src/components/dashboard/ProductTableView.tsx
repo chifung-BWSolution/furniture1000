@@ -724,10 +724,10 @@ export const ProductTableView = memo(function ProductTableView({
     <TooltipProvider>
       <div className="flex h-full flex-col">
         {/* Tab Bar + Sync Controls */}
-        <div className="flex items-center justify-between border-b border-border bg-muted/30 px-6 py-2">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 md:px-6 py-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* Source Tabs */}
-            <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+            <div className="flex max-w-full items-center overflow-x-auto rounded-lg border border-border bg-background p-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 onClick={() => setActiveTab('local')}
                 className={cn(
@@ -1457,7 +1457,7 @@ function VariantRow({
           <span className="font-body text-[10px] text-muted-foreground">此為上傳到 Shopify 的主體產品</span>
         </div>
       )}
-      <div className="grid grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
         <div className="space-y-1">
           <label className="font-mono-data text-[9px] uppercase tracking-widest text-muted-foreground">
             ID

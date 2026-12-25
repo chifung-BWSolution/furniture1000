@@ -386,7 +386,7 @@ export function ProductCategoryView() {
           <div className="mx-auto max-w-none space-y-4">
             {grouped.map(([level1, items]) => (
               <div key={level1} className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
                   <input
                     value={level1}
                     onChange={(e) => {

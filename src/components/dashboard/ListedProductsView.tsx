@@ -1439,16 +1439,16 @@ export function ListedProductsView({
     <TooltipProvider>
       <div className="flex h-full flex-col">
         {/* Toolbar */}
-        <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 md:px-6 py-2.5">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 md:px-6 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* Search */}
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="搜尋產品名稱或編碼..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="h-8 w-[220px] pl-8 pr-8 text-xs font-body bg-background"
+                className="h-8 w-full pl-8 pr-8 text-xs font-body bg-background sm:w-[220px]"
               />
               {searchQuery && (
                 <button
@@ -1460,7 +1460,7 @@ export function ListedProductsView({
               )}
             </div>
 
-            <div className="h-4 w-px bg-border" />
+            <div className="hidden h-4 w-px bg-border sm:block" />
 
             {/* Items per page */}
             <Select
@@ -1470,7 +1470,7 @@ export function ListedProductsView({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="h-8 w-[130px] text-xs font-body">
+              <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] text-xs font-body sm:w-[130px]">
                 <SelectValue placeholder="Per page" />
               </SelectTrigger>
               <SelectContent>
@@ -1482,7 +1482,7 @@ export function ListedProductsView({
               </SelectContent>
             </Select>
 
-            <div className="h-4 w-px bg-border" />
+            <div className="hidden h-4 w-px bg-border sm:block" />
 
             {/* 一級分類 Filter */}
             <Select
@@ -1493,7 +1493,7 @@ export function ListedProductsView({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="h-8 w-[150px] text-xs font-body gap-1">
+              <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] gap-1 text-xs font-body sm:w-[150px]">
                 <FolderTree className="h-3 w-3 text-muted-foreground" />
                 <SelectValue placeholder="一級分類" />
               </SelectTrigger>
@@ -1675,7 +1675,7 @@ export function ListedProductsView({
                 setSortOrder(order);
               }}
             >
-              <SelectTrigger className="h-8 w-[190px] text-xs font-body">
+              <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] text-xs font-body sm:w-[190px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1853,7 +1853,7 @@ export function ListedProductsView({
             />
           ) : viewMode === 'grid' ? (
             /* ── GRID VIEW — 一行 2 款，每款左圖右資訊，底部 A/B/C ── */
-            <div className="p-4 grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
               {products.map((product, i) => {
                 const imgSrc = product.images?.[0]?.src || product.imageUrl || '';
                 const dimStr = [product.dimensionLMm, product.dimensionWMm, product.dimensionHMm]
@@ -2422,7 +2422,7 @@ export function ListedProductsView({
 
         {/* Infinite-scroll footer */}
         {!isLoading && products.length > 0 && (
-          <div className="flex items-center justify-between border-t border-border bg-muted/30 px-6 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 md:px-6 py-2.5">
             <span className="font-mono-data text-xs text-muted-foreground">
               已載入 {products.length} / 共 {totalCount} 項
             </span>
@@ -2468,7 +2468,7 @@ export function ListedProductsView({
             {variantModal?.product.variants.map((v) => (
               <div
                 key={v.id}
-                className="grid grid-cols-5 gap-2 rounded-lg border border-border bg-muted/30 p-3"
+                className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-5"
               >
                 <div className="space-y-1">
                   <label className="font-mono-data text-[9px] uppercase tracking-widest text-muted-foreground">

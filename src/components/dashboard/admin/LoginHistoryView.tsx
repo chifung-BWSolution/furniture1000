@@ -139,14 +139,14 @@ export function LoginHistoryView() {
             {logs.length} 筆日誌 · {suspicious.length} 異常
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="relative min-w-[160px] flex-1 sm:flex-none">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="搜尋用戶 / IP..."
-              className="h-8 w-48 rounded-lg border border-border bg-card pl-8 pr-3 text-xs focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="h-8 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-xs focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20 sm:w-48"
             />
           </div>
           <button
@@ -170,8 +170,8 @@ export function LoginHistoryView() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex-1 overflow-auto px-4 py-5 md:px-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <div className="flex-1 px-4 py-5 md:px-6 lg:overflow-auto">
           <div className="mb-4 flex flex-wrap items-center gap-1.5">
             {TYPE_FILTERS.map((f) => (
               <button
@@ -185,7 +185,8 @@ export function LoginHistoryView() {
             ))}
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5 text-left font-medium w-[140px]">用戶</th>
@@ -230,10 +231,11 @@ export function LoginHistoryView() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
 
-        <aside className="flex w-[340px] shrink-0 flex-col gap-4 overflow-auto border-l border-border bg-sidebar p-5">
+        <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-border bg-sidebar p-4 sm:p-5 lg:w-[340px] lg:overflow-auto lg:border-l lg:border-t-0">
           <div>
             <div className="mb-2 flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-rose-500" />

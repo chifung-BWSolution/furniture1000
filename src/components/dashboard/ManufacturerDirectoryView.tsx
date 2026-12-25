@@ -504,7 +504,7 @@ export function ManufacturerDirectoryView({
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 max-w-md">
+        <div className="relative w-full sm:min-w-[220px] sm:flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="搜尋廠家名稱或代號..."
@@ -522,7 +522,7 @@ export function ManufacturerDirectoryView({
           )}
         </div>
         <Select value={kindFilter} onValueChange={(value) => setKindFilter(value as KindFilter)}>
-          <SelectTrigger className="w-[132px]">
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-[132px]">
             <SelectValue placeholder="類型" />
           </SelectTrigger>
           <SelectContent>
@@ -534,7 +534,7 @@ export function ManufacturerDirectoryView({
           </SelectContent>
         </Select>
         <Select value={quoteFilter} onValueChange={(value) => setQuoteFilter(value as YesNoFilter)}>
-          <SelectTrigger className="w-[148px]">
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-[148px]">
             <SelectValue placeholder="今年報價" />
           </SelectTrigger>
           <SelectContent>
@@ -544,7 +544,7 @@ export function ManufacturerDirectoryView({
           </SelectContent>
         </Select>
         <Select value={catalogUploadFilter} onValueChange={(value) => setCatalogUploadFilter(value as UploadFilter)}>
-          <SelectTrigger className="w-[120px]">
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-[120px]">
             <SelectValue placeholder="圖冊" />
           </SelectTrigger>
           <SelectContent>
@@ -554,7 +554,7 @@ export function ManufacturerDirectoryView({
           </SelectContent>
         </Select>
         <Select value={priceListUploadFilter} onValueChange={(value) => setPriceListUploadFilter(value as UploadFilter)}>
-          <SelectTrigger className="w-[148px]">
+          <SelectTrigger className="w-[calc(50%-0.375rem)] sm:w-[148px]">
             <SelectValue placeholder="報價單PDF" />
           </SelectTrigger>
           <SelectContent>

@@ -998,20 +998,20 @@ export function ProductDetailModal({
             bodyClassName="min-h-0 flex-1 overflow-y-auto p-0 sm:p-0"
           >
             {/* Top Bar */}
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-6 py-4 backdrop-blur-sm">
-              <div className="flex items-center gap-3">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-sm sm:px-6 sm:py-4">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={onClose}
-                  className="gap-2 font-display text-xs font-bold text-muted-foreground hover:text-foreground"
+                  className="shrink-0 gap-1.5 px-2 font-display text-xs font-bold text-muted-foreground hover:text-foreground sm:gap-2 sm:px-3"
                 >
                   <X className="h-4 w-4" />
-                  退出
+                  <span className="hidden sm:inline">退出</span>
                 </Button>
-                <Separator orientation="vertical" className="h-5" />
+                <Separator orientation="vertical" className="h-5 shrink-0" />
                 <span
-                  className="font-display text-sm font-bold truncate max-w-[min(60vw,42rem)]"
+                  className="min-w-0 flex-1 truncate font-display text-sm font-bold"
                   title={modalHeaderTitle}
                 >
                   {modalHeaderTitle}
@@ -1020,7 +1020,7 @@ export function ProductDetailModal({
               <Button
                 onClick={handleSave}
                 disabled={isSaving || isUploading}
-                className="gap-2 font-display text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/20"
+                className="shrink-0 gap-1.5 px-3 font-display text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/20 sm:gap-2 sm:px-4"
               >
                 {isSaving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

@@ -2319,7 +2319,7 @@ export function PublishedProductsView({
       {/* Toolbar */}
       <div className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/30 px-4 md:px-6 py-3">
         {/* Row 1: title + action buttons */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             {priceAudit
               ? <BadgeDollarSign className="h-4 w-4 shrink-0 text-primary" />
