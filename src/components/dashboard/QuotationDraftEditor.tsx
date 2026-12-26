@@ -3775,8 +3775,8 @@ export function QuotationDraftEditor({
     setShowProductSelector(true);
   };
 
-  /** Copy full lines from another quote version — always insert at the front. */
-  const insertCopiedItemsAtFront = (sourceItems: BwfQuoteItemInput[]) => {
+  /** Copy full lines from another quote version — always append to the end. */
+  const insertCopiedItemsAtEnd = (sourceItems: BwfQuoteItemInput[]) => {
     if (sourceItems.length === 0) return;
     itemsUserEditedRef.current = true;
     void (async () => {
@@ -3792,7 +3792,7 @@ export function QuotationDraftEditor({
           categoryPairs,
         ),
       );
-      setItems((prev) => insertItemsAt(prev, rows, 0));
+      setItems((prev) => insertItemsAt(prev, rows, prev.length));
       toast.success(`${t.copyFromOtherQuoteSuccess}（${rows.length}）`);
     })();
   };
@@ -8042,7 +8042,7 @@ export function QuotationDraftEditor({
       <CopyQuoteItemsModal
         open={showCopyFromOther}
         onClose={() => setShowCopyFromOther(false)}
-        onAddItems={insertCopiedItemsAtFront}
+        onAddItems={insertCopiedItemsAtEnd}
         labels={t}
       />
 
