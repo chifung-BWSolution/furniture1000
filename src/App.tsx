@@ -121,8 +121,8 @@ function App() {
           position="top-right"
           richColors
           closeButton
-          // 通知位置降到主導覽列（56px）／桌面導覽列（68px）之下，避免擋住浮層右上角的關閉按鈕
-          offset={{ top: 80, right: 16 }}
+          // 通知位置降到主導覽列（行動 56px／桌面雙行約 108px）之下，避免擋住浮層右上角的關閉按鈕
+          offset={{ top: 118, right: 16 }}
           mobileOffset={{ top: 68, right: 12 }}
         />
         <Suspense
