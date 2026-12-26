@@ -53,9 +53,9 @@ export function PrimaryTopNav({
   };
 
   return (
-    <header className="zone-top-nav sticky top-0 z-40 flex shrink-0 flex-col">
-      {/* Row 1: Mobile menu, Logo, Utility controls (dark navy bar) */}
-      <div className="flex h-[56px] items-center border-b border-white/[0.08] bg-[#111626] px-3 text-shell-foreground dark:border-shell-border dark:bg-[#0B0F1A] sm:h-[60px] sm:px-6">
+    <header className="zone-top-nav sticky top-0 z-40 flex shrink-0 flex-col shadow-md shadow-slate-950/15">
+      {/* Row 1: Mobile menu, Logo, Utility controls (deep navy #131826) */}
+      <div className="flex h-[56px] items-center border-b border-white/[0.07] bg-[#131826] px-3 text-shell-foreground sm:h-[60px] sm:px-6">
         {/* Mobile menu button */}
         {onOpenMobileNav ? (
           <button
@@ -94,20 +94,20 @@ export function PrimaryTopNav({
         </div>
 
         {user && (
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {!clientOnly && opensProductionPms && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="hidden h-8 gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 text-xs text-slate-300 hover:bg-white/[0.08] hover:text-white sm:inline-flex"
+                className="hidden h-8 gap-1.5 rounded-lg px-2.5 text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white sm:inline-flex"
                 disabled={openingPms}
                 onClick={() => void openPms()}
                 aria-label="開啟 PMS"
               >
                 <span
                   aria-hidden="true"
-                  className="inline-block h-[15px] w-3 shrink-0 bg-current"
+                  className="inline-block h-[15px] w-3 shrink-0 bg-current text-indigo-400"
                   style={{
                     mask: 'url(/images/pms-logo-mark.png) center / contain no-repeat',
                     WebkitMask: 'url(/images/pms-logo-mark.png) center / contain no-repeat',
@@ -120,11 +120,12 @@ export function PrimaryTopNav({
             <span className="hidden max-w-[180px] truncate text-xs text-slate-400 xl:inline">
               {staffName ?? user.email}
             </span>
+            <div className="hidden h-3.5 w-px bg-white/10 sm:block" />
             <Button
               variant="ghost"
               size="sm"
               aria-label="登出"
-              className="h-8 gap-1.5 px-2 text-xs text-slate-300 hover:bg-white/[0.08] hover:text-white sm:px-3"
+              className="h-8 gap-1.5 rounded-lg px-2 text-xs text-slate-300 hover:bg-rose-500/10 hover:text-rose-300 sm:px-2.5"
               onClick={() => void signOut()}
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -134,9 +135,9 @@ export function PrimaryTopNav({
         )}
       </div>
 
-      {/* Row 2: Primary nav — desktop only (light surface with indigo underline) */}
+      {/* Row 2: Primary nav — desktop only (Variant A: #1a2235 with glowing indigo underline) */}
       {!clientOnly && visibleSections.length > 1 && (
-        <nav className="hidden h-[48px] items-center gap-1 overflow-x-auto border-b border-border bg-card px-3 text-foreground [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 lg:flex [&::-webkit-scrollbar]:hidden">
+        <nav className="hidden h-[46px] items-center gap-0.5 overflow-x-auto border-b border-slate-900/80 bg-[#1a2235] px-3 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 lg:flex [&::-webkit-scrollbar]:hidden">
           {visibleSections.map((p: PrimaryItem) => {
             const Icon = p.icon;
             const active = p.id === activeSection;
@@ -145,24 +146,24 @@ export function PrimaryTopNav({
                 key={p.id}
                 onClick={() => onSectionChange(p.id)}
                 className={cn(
-                  'group relative flex h-full shrink-0 items-center gap-2 px-3.5 text-[13.5px] font-medium transition-colors duration-200',
+                  'group relative flex h-full shrink-0 items-center gap-1.5 px-3.5 text-[13.5px] font-medium transition-colors duration-200',
                   active
-                    ? 'font-semibold text-indigo-600 dark:text-indigo-400'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+                    ? 'bg-indigo-500/[0.08] text-white'
+                    : 'text-slate-400 hover:bg-white/[0.03] hover:text-slate-100',
                 )}
               >
                 {active ? (
                   <NavInk
                     layoutId="primary-section-ink"
-                    className="absolute inset-x-2 bottom-0 z-10 h-[2.5px] rounded-t-full bg-indigo-600 dark:bg-indigo-400"
+                    className="absolute bottom-0 left-2.5 right-2.5 z-10 h-[2px] rounded-t-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]"
                   />
                 ) : null}
                 <Icon
                   className={cn(
-                    'relative z-10 h-[17px] w-[17px] transition-colors',
+                    'relative z-10 h-[16px] w-[16px] transition-colors',
                     active
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300',
+                      ? 'text-indigo-400'
+                      : 'text-slate-500 group-hover:text-slate-300',
                   )}
                 />
                 <span className="relative z-10 font-display whitespace-nowrap">{p.label}</span>
