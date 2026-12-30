@@ -1,0 +1,38 @@
+name: Daily Changelog
+
+on:
+  schedule:
+    # 每日香港時間 00:30（UTC 16:30）
+    - cron: "30 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate changelog JSON
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/generate-changelog.mjs
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet src/data/changelog.json src/data/changelog-zh-cache.json; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/changelog.json src/data/changelog-zh-cache.json
+          git commit -m "chore(changelog): daily update $(date -u +%F)"
+          git push

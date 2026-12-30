@@ -28,7 +28,10 @@ dist-ssr
 **/tempobook/dynamic/
 **/tempobook/storyboards/
 core
-.github/
+# Track GitHub Actions workflows; ignore other local .github files
+.github/*
+!.github/workflows/
+!.github/workflows/**
 **/tempobook/**
 tempo/.tempo/
 tempo/node_modules/
