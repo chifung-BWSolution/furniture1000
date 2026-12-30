@@ -1,3 +1,5 @@
+import { recordApiMcpCall } from "../_shared/apiMcpAudit.ts";
+
 // Gamma transport. Credentials stay in Edge Function secrets.
 export interface GammaGeneration {
   generationId?: string;
@@ -137,16 +139,38 @@ export async function gammaRequest(path: string, body?: unknown): Promise<GammaG
   const key = Deno.env.get('GAMMA_API_KEY');
   if (!key) throw new Error('尚未設定 GAMMA_API_KEY。');
   if (!/^\/(?:agent\/)?generations(?:\/[A-Za-z0-9_-]+)?$/.test(path)) throw new Error('invalid_gamma_path');
-  const response = await fetch(`https://public-api.gamma.app/v1.0${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(45000),
-  });
-  if (!response.ok) {
-    // Do not return provider bodies, which can contain private input or credentials.
-    throw new Error(response.status === 429 ? 'Gamma 額度或速率受限，請稍後再試。' : `Gamma API 請求失敗（${response.status}）。`);
+  try {
+    const response = await fetch(`https://public-api.gamma.app/v1.0${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) {
+      await recordApiMcpCall('gamma-api', {
+        actor: 'Gamma',
+        action: `${body ? 'POST' : 'GET'} ${path}`,
+        status: '失敗',
+        meta: { http_status: response.status },
+      });
+      // Do not return provider bodies, which can contain private input or credentials.
+      throw new Error(response.status === 429 ? 'Gamma 額度或速率受限，請稍後再試。' : `Gamma API 請求失敗（${response.status}）。`);
+    }
+    const result: GammaGeneration = await response.json();
+    await recordApiMcpCall('gamma-api', {
+      actor: 'Gamma',
+      action: `${body ? 'POST' : 'GET'} ${path}`,
+      status: '成功',
+    });
+    return { ...result, gammaUrl: result.gamma?.gammaUrl ?? result.gammaUrl };
+  } catch (error) {
+    if (!(error instanceof Error) || !/Gamma/.test(error.message)) {
+      await recordApiMcpCall('gamma-api', {
+        actor: 'Gamma',
+        action: `${body ? 'POST' : 'GET'} ${path}`,
+        status: '失敗',
+      });
+    }
+    throw error;
   }
-  const result: GammaGeneration = await response.json();
-  return { ...result, gammaUrl: result.gamma?.gammaUrl ?? result.gammaUrl };
 }

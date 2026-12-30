@@ -1,3 +1,4 @@
+import { recordApiMcpCall } from "./apiMcpAudit.ts";
 import { geminiThinkingConfig, resolveGeminiModel } from "./geminiModel.ts";
 import type { QuoteEmailLocale } from "./quoteCustomerEmail.ts";
 
@@ -149,21 +150,45 @@ export async function translateQuoteEmail(
 
   let translated: string[] | null = null;
   if (key) {
-    const response = await request("https://translation.googleapis.com/language/translate/v2", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
-      body: JSON.stringify({ q: source, target: googleLanguage[locale], format: "text" }),
-      signal: AbortSignal.timeout(20000),
-    });
-    if (response.ok) {
-      const payload = await response.json();
-      const translations = payload?.data?.translations;
-      if (Array.isArray(translations) && translations.length === entries.length &&
-          translations.every((entry) => typeof entry?.translatedText === "string" && entry.translatedText.trim())) {
-        translated = translations.map((entry) => entry.translatedText);
+    let googleOk = false;
+    try {
+      const response = await request("https://translation.googleapis.com/language/translate/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
+        body: JSON.stringify({ q: source, target: googleLanguage[locale], format: "text" }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        const translations = payload?.data?.translations;
+        if (Array.isArray(translations) && translations.length === entries.length &&
+            translations.every((entry) => typeof entry?.translatedText === "string" && entry.translatedText.trim())) {
+          translated = translations.map((entry) => entry.translatedText);
+          googleOk = true;
+        }
+      } else if (!FALLBACK_STATUSES.has(response.status)) {
+        await recordApiMcpCall("google-translation", {
+          actor: "報價翻譯",
+          action: `Google Translation · ${locale} · ${source.length} 段`,
+          status: "失敗",
+          meta: { http_status: response.status },
+        });
+        throw new Error("Google Cloud 翻譯未能完成");
       }
-    } else if (!FALLBACK_STATUSES.has(response.status)) {
-      throw new Error("Google Cloud 翻譯未能完成");
+      await recordApiMcpCall("google-translation", {
+        actor: "報價翻譯",
+        action: `Google Translation · ${locale} · ${source.length} 段`,
+        status: googleOk ? "成功" : "失敗",
+        meta: { fallback: !googleOk },
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === "Google Cloud 翻譯未能完成") throw error;
+      await recordApiMcpCall("google-translation", {
+        actor: "報價翻譯",
+        action: `Google Translation · ${locale} · ${source.length} 段`,
+        status: "失敗",
+      });
+      throw error;
     }
   }
   if (!translated) translated = await translateWithModel(source, locale, request);

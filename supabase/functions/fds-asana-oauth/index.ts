@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { recordApiMcpCall } from "../_shared/apiMcpAudit.ts";
 
 /**
  * FDS-12 Asana OAuth（對齊 QMS 的每用戶授權模型）。
@@ -81,6 +82,11 @@ Deno.serve(async (req: Request) => {
         : "";
       const [uid, expText] = payload.split(".");
       if (!code || !uid || !signature || (await hmac(stateSecret, payload)) !== signature || Number(expText) < Date.now()) {
+        await recordApiMcpCall("oauth-callbacks", {
+          actor: "Asana",
+          action: "Asana OAuth 回調參數無效",
+          status: "失敗",
+        });
         return Response.redirect(back("error"), 302);
       }
       const tokenRes = await fetch(TOKEN_URL, {
@@ -95,7 +101,14 @@ Deno.serve(async (req: Request) => {
         }).toString(),
       });
       const token = await tokenRes.json().catch(() => null);
-      if (!tokenRes.ok || !token?.access_token) return Response.redirect(back("error"), 302);
+      if (!tokenRes.ok || !token?.access_token) {
+        await recordApiMcpCall("oauth-callbacks", {
+          actor: "Asana",
+          action: "Asana OAuth token 交換失敗",
+          status: "失敗",
+        });
+        return Response.redirect(back("error"), 302);
+      }
       let profile: { data?: { gid?: string; name?: string } } = {};
       try {
         const me = await fetch("https://app.asana.com/api/1.0/users/me?opt_fields=name", {
@@ -114,9 +127,26 @@ Deno.serve(async (req: Request) => {
         p_asana_user_gid: profile.data?.gid ?? null,
         p_asana_user_name: profile.data?.name ?? null,
       });
-      if (saveError) return Response.redirect(back("error"), 302);
+      if (saveError) {
+        await recordApiMcpCall("oauth-callbacks", {
+          actor: "Asana",
+          action: "Asana OAuth 儲存失敗",
+          status: "失敗",
+        });
+        return Response.redirect(back("error"), 302);
+      }
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: profile.data?.name || "Asana",
+        action: "Asana OAuth 授權完成",
+        status: "成功",
+      });
       return Response.redirect(back("connected"), 302);
     } catch {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: "Asana",
+        action: "Asana OAuth 回調失敗",
+        status: "失敗",
+      });
       return Response.redirect(back("error"), 302);
     }
   }
@@ -190,6 +220,11 @@ Deno.serve(async (req: Request) => {
     });
     const token = await tokenRes.json().catch(() => null);
     if (!tokenRes.ok || !token?.access_token) {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: "Asana",
+        action: "Asana OAuth token 交換失敗",
+        status: "失敗",
+      });
       return json({ error: "token_exchange_failed", detail: token?.error ?? null }, 400);
     }
     let profile: { data?: { gid?: string; name?: string } } = {};
@@ -210,7 +245,19 @@ Deno.serve(async (req: Request) => {
       p_asana_user_gid: profile.data?.gid ?? null,
       p_asana_user_name: profile.data?.name ?? null,
     });
-    if (saveError) return json({ error: saveError.message }, 500);
+    if (saveError) {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: "Asana",
+        action: "Asana OAuth 儲存失敗",
+        status: "失敗",
+      });
+      return json({ error: saveError.message }, 500);
+    }
+    await recordApiMcpCall("oauth-callbacks", {
+      actor: profile.data?.name || "Asana",
+      action: "Asana OAuth 授權完成",
+      status: "成功",
+    });
     return json({ ok: true, asana_user_name: profile.data?.name ?? null });
   }
 

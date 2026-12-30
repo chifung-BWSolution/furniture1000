@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { fetchCaseShowcase } from "../supabase/functions/_shared/caseShowcase.ts";
+import { recordApiMcpCall } from "./record-api-mcp-call.mjs";
 
 const env = Object.fromEntries(
   readFileSync(".env.local", "utf8")
@@ -71,4 +72,12 @@ for (const ref of ["kqwktnplkqucsbasyfjl", "alrbbyqkeobmvvvscpma"]) {
       process.exitCode = 1;
     }
   }
+  await recordApiMcpCall({
+    token,
+    connectionId: "supabase-mcp-pms",
+    actor: "case-showcase-live",
+    action: `對照 PMS ${ref}`,
+    status: process.exitCode ? "失敗" : "成功",
+    meta: { ref },
+  }).catch(() => false);
 }

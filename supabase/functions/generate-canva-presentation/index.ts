@@ -1,4 +1,5 @@
 import { handleGamma } from './gammaHandler.ts';
+import { recordApiMcpCall } from "../_shared/apiMcpAudit.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
@@ -321,6 +322,11 @@ Deno.serve(async (req: Request) => {
       code, code_verifier: verifier, redirect_uri: redirectUri,
     });
     if (!token.access_token) {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: "Canva",
+        action: "Canva OAuth token 交換失敗",
+        status: "失敗",
+      });
       return json({ error: token.error ?? "token_failed", description: token.error_description ?? null }, 400);
     }
     const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
@@ -348,7 +354,19 @@ Deno.serve(async (req: Request) => {
       account_name: accountName,
       updated_at: new Date().toISOString(),
     });
-    if (upsertErr) return json({ error: upsertErr.message }, 500);
+    if (upsertErr) {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: "Canva",
+        action: "Canva OAuth 儲存失敗",
+        status: "失敗",
+      });
+      return json({ error: upsertErr.message }, 500);
+    }
+    await recordApiMcpCall("oauth-callbacks", {
+      actor: accountName || "Canva",
+      action: "Canva OAuth 授權完成",
+      status: "成功",
+    });
     return json({
       connected: true,
       account_name: accountName,

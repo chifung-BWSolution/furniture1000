@@ -101,6 +101,8 @@ if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
 
 if (process.argv.includes('--live')) {
   console.log('\n連線測試：');
+  let pmsLiveOk = true;
+  let sawPms = false;
   for (const [name, , wantRef] of CHECKS) {
     const value = process.env[name];
     if (!value || !value.startsWith('ey')) continue;
@@ -111,10 +113,28 @@ if (process.argv.includes('--live')) {
       const res = await fetch(url, { headers: { apikey: value, Authorization: `Bearer ${value}` } });
       console.log(`  ${res.ok ? 'ok  ' : 'FAIL'}  ${name} -> ${label(wantRef)} HTTP ${res.status}`);
       if (!res.ok) failed++;
+      if (wantRef === PMS) {
+        sawPms = true;
+        if (!res.ok) pmsLiveOk = false;
+      }
     } catch (err) {
       console.log(`  FAIL  ${name} -> ${label(wantRef)} ${err.message}`);
       failed++;
+      if (wantRef === PMS) {
+        sawPms = true;
+        pmsLiveOk = false;
+      }
     }
+  }
+  if (sawPms && process.env.SUPABASE_ACCESS_TOKEN) {
+    const { recordApiMcpCall } = await import('./record-api-mcp-call.mjs');
+    await recordApiMcpCall({
+      token: process.env.SUPABASE_ACCESS_TOKEN,
+      connectionId: 'supabase-mcp-pms',
+      actor: 'check-supabase-env',
+      action: 'live 對照 PMS 專案',
+      status: pmsLiveOk ? '成功' : '失敗',
+    }).catch(() => false);
   }
 }
 

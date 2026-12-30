@@ -137,6 +137,27 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Server misconfigured" }, 500);
   }
 
+  const pmsAdmin = createClient(pmsUrl, pmsServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const bwfAdmin = createClient(bwfUrl, bwfServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const logInbound = async (actionLabel: string, status: "成功" | "失敗", meta?: Record<string, unknown>) => {
+    try {
+      await bwfAdmin.from("api_mcp_call_logs").insert({
+        connection_id: "pms-sync-inbound",
+        actor: "PMS",
+        action: actionLabel,
+        status,
+        meta: meta ?? null,
+      });
+    } catch (err) {
+      console.warn("[sync-pms-auth-to-bwf] api mcp log failed", err);
+    }
+  };
+
   const provided =
     req.headers.get("x-sync-secret") ??
     req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
@@ -153,13 +174,6 @@ Deno.serve(async (req: Request) => {
     body = {};
   }
 
-  const pmsAdmin = createClient(pmsUrl, pmsServiceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const bwfAdmin = createClient(bwfUrl, bwfServiceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
   const action = body.action?.trim() || "sync";
   if (action !== "sync" && action !== "sync_one") {
     return jsonResponse({ error: 'Invalid action. Use "sync" or "sync_one".' }, 400);
@@ -171,6 +185,11 @@ Deno.serve(async (req: Request) => {
 
   try {
     const result = await syncUsers(pmsAdmin, bwfAdmin, body.user_id?.trim());
+    await logInbound(
+      action === "sync_one" ? "帳號同步單筆" : "帳號同步全部",
+      result.errors.length > 0 ? "失敗" : "成功",
+      { scanned: result.scanned, created: result.created, updated: result.updated, errors: result.errors.length },
+    );
     return jsonResponse({
       ok: true,
       action,
@@ -178,6 +197,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[sync-pms-auth-to-bwf]", err);
+    await logInbound("帳號同步失敗", "失敗");
     return jsonResponse(
       { error: err instanceof Error ? err.message : "Sync failed" },
       500,

@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { recordApiMcpCall } from "../_shared/apiMcpAudit.ts";
 
 const PRODUCTION_URL =
   "https://tempo-deployment-26c0258f-253c-4e4e.vercel.app";
@@ -215,6 +216,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!tokenResponse.ok || !tokenData.access_token) {
+      await recordApiMcpCall("oauth-callbacks", {
+        actor: shopDomain || "Shopify",
+        action: "Shopify OAuth token 交換失敗",
+        status: "失敗",
+      });
       const errorMsg = (tokenData.error_description || tokenData.error || "Token exchange failed") as string;
       console.error("[shopify-oauth-callback] Token exchange failed:", errorMsg);
       console.error("[shopify-oauth-callback] Full token response:", JSON.stringify(tokenData));
@@ -283,6 +289,12 @@ Deno.serve(async (req: Request) => {
     } else {
       console.log("[shopify-oauth-callback] ✅ Token saved to shopify_connections for shop:", shopDomain);
     }
+
+    await recordApiMcpCall("oauth-callbacks", {
+      actor: shopDomain || "Shopify",
+      action: upsertError ? "Shopify OAuth 儲存失敗" : "Shopify OAuth 授權完成",
+      status: upsertError ? "失敗" : "成功",
+    });
 
     // Verify the token works by fetching shop info
     let shopInfo = null;

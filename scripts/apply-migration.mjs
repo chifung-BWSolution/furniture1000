@@ -17,6 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { recordApiMcpCall } from './record-api-mcp-call.mjs';
 
 const PROD_REF = 'riaubhtruisbwdlwjzur';
 const BRANCH_REF = 'omxizeukbcqzsnjsuwod';
@@ -114,9 +115,25 @@ for (const fileArg of files) {
         failed = true;
         console.error(`!!  ${label} — API accepted but no schema_migrations row; check manually`);
       }
+      await recordApiMcpCall({
+        token,
+        connectionId: ref === PROD_REF ? 'supabase-mcp-prod' : 'supabase-mcp-branch',
+        actor: 'apply-migration',
+        action: `套用 ${name}`,
+        status: applied === 0 ? '失敗' : '成功',
+        meta: { ref },
+      }).catch(() => false);
     } catch (err) {
       failed = true;
       console.error(`FAIL ${label} — ${err.message}`);
+      await recordApiMcpCall({
+        token,
+        connectionId: ref === PROD_REF ? 'supabase-mcp-prod' : 'supabase-mcp-branch',
+        actor: 'apply-migration',
+        action: `套用 ${name}`,
+        status: '失敗',
+        meta: { ref },
+      }).catch(() => false);
     }
   }
 }

@@ -6,6 +6,7 @@ import {
   pushProductCategoryBatchToPms,
   type CategoryRowPayload,
 } from "../_shared/pmsProductCategorySync.ts";
+import { recordApiMcpCall } from "../_shared/apiMcpAudit.ts";
 import { pmsKeyMissingError, pmsProjectUrl, pmsServiceRoleKey } from "../_shared/pmsProject.ts";
 
 const corsHeaders = {
@@ -84,6 +85,11 @@ Deno.serve(async (req: Request) => {
 
     if (action === "apply") {
       if (!isSyncOriginPms(req, body)) {
+        await recordApiMcpCall("pms-sync-inbound", {
+          actor: "PMS",
+          action: "分類同步 apply 缺少來源標記",
+          status: "失敗",
+        });
         return jsonResponse(
           { error: "apply requires x-sync-origin: pms (header or body syncOrigin)" },
           400,
@@ -107,8 +113,19 @@ Deno.serve(async (req: Request) => {
         deletes,
       });
       if (errors.length > 0) {
+        await recordApiMcpCall("pms-sync-inbound", {
+          actor: "PMS",
+          action: `分類同步 apply（${creates.length + updates.length + deletes.length} 筆）`,
+          status: "失敗",
+          meta: { errors: errors.length },
+        });
         return jsonResponse({ ok: false, errors }, 207);
       }
+      await recordApiMcpCall("pms-sync-inbound", {
+        actor: "PMS",
+        action: `分類同步 apply（${creates.length + updates.length + deletes.length} 筆）`,
+        status: "成功",
+      });
       return jsonResponse({ ok: true });
     }
 
