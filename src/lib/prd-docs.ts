@@ -1,17 +1,28 @@
 /**
- * Read-only catalog for 系統設定 → PRD功能描述.
- * 只收錄 docs/prd 下的正式需求文件（audits/trial/CLAUDE.md/README.md 留在 repo，不在此頁顯示）。
- * 日期取檔案修改日期（mtime），由 vite.config.ts 的 prdMtimePlugin 在
- * build/dev 時掃描檔案系統產生 virtual:prd-mtimes；掃不到才退回解析文檔內容/路徑。
+ * Read-only catalog for 系統設定 → 產品說明書.
+ * - 置頂：docs/Sitemap.md（總覽與 Sitemap）
+ * - 功能說明書：docs/functions/<模塊>/<功能>.md（依資料夾分組）
+ * - 版本與專題 PRD：docs/prd/**\/*.md
+ * - 渲染前自動過濾含「【未實現】」的行。
  */
 import prdMtimes from 'virtual:prd-mtimes';
+import sitemapRaw from '../../docs/Sitemap.md?raw';
 
-const eagerModules = import.meta.glob(
+const functionModules = import.meta.glob(
+  '/docs/functions/**/*.md',
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>;
+
+const prdModules = import.meta.glob(
   '/docs/prd/**/*.md',
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 
-export type PrdDocGroup = '逐頁功能描述' | '系統 PRD';
+export type PrdHeading = {
+  id: string;
+  level: 2 | 3;
+  text: string;
+};
 
 export type PrdDoc = {
   id: string;
@@ -19,12 +30,17 @@ export type PrdDoc = {
   shortPath: string;
   slug: string;
   title: string;
-  group: PrdDocGroup;
+  group: string;
   date: string | null;
+  route: string | null;
+  menu: string | null;
+  files: string | null;
   content: string;
+  headings: PrdHeading[];
 };
 
-const GROUP_ORDER: PrdDocGroup[] = ['逐頁功能描述', '系統 PRD'];
+const SITEMAP_GROUP = '總覽與 Sitemap';
+const PRD_GROUP = '版本與專題 PRD';
 
 function titleFromPath(path: string) {
   const file = path.split('/').pop() ?? path;
@@ -63,38 +79,105 @@ function dateFromContent(content: string) {
   return null;
 }
 
-function groupFor(path: string) {
-  // docs/prd 內：FDS 版本規格與 overview 屬「系統 PRD」，其餘（頁面級功能 PRD）屬「逐頁功能描述」。
-  const file = path.split('/').pop() ?? '';
-  return /^(FDS-|furniture-1000)/i.test(file) ? '系統 PRD' : '逐頁功能描述';
+/** 過濾含【未實現】的行，避免產品說明書誤導使用者。 */
+export function stripUnimplementedLines(markdown: string): string {
+  return markdown
+    .split(/\r?\n/)
+    .filter((line) => !line.includes('【未實現】'))
+    .join('\n');
 }
 
-function buildDoc(path: string, content: string): PrdDoc {
+function extractMetaCell(markdown: string, label: string): string | null {
+  const re = new RegExp(`^\\|\\s*${label}\\s*\\|\\s*([^|\\n]+)\\|`, 'm');
+  const match = markdown.match(re);
+  if (!match) return null;
+  const cleaned = match[1].replace(/`/g, '').trim();
+  return cleaned || null;
+}
+
+export function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[`*_~]/g, '')
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-');
+}
+
+function extractHeadings(markdown: string): PrdHeading[] {
+  const out: PrdHeading[] = [];
+  let inCode = false;
+  for (const raw of markdown.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('```')) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    const match = line.match(/^(#{2,3})\s+(.+)$/);
+    if (!match) continue;
+    const level = match[1].length as 2 | 3;
+    const text = match[2].replace(/`/g, '').trim();
+    if (!text) continue;
+    out.push({ id: slugifyHeading(text) || `section-${out.length + 1}`, level, text });
+  }
+  return out;
+}
+
+function titleFromContentOrPath(content: string, path: string): string {
+  const h1 = content.match(/^#\s+(.+)$/m);
+  if (h1 && h1[1].trim()) return h1[1].trim();
+  return titleFromPath(path);
+}
+
+function buildDoc(path: string, rawContent: string, group: string): PrdDoc {
   const clean = path.replace(/^\//, '');
   const file = clean.split('/').pop() ?? clean;
+  const content = stripUnimplementedLines(rawContent);
+  const routeMatch = extractMetaCell(content, '路由');
+  const route = routeMatch && routeMatch.startsWith('/') ? routeMatch : null;
   return {
     id: clean,
     path: clean,
     shortPath: clean.replace(/^docs\//, ''),
     slug: file.replace(/\.md$/i, ''),
-    title: titleFromPath(clean),
-    group: groupFor(clean),
+    title: group === PRD_GROUP ? titleFromPath(clean) : titleFromContentOrPath(content, clean),
+    group,
     date: prdMtimes[clean] ?? dateFromContent(content) ?? dateFromPath(clean),
+    route,
+    menu: extractMetaCell(content, '一級選單'),
+    files: extractMetaCell(content, '主要檔案'),
     content,
+    headings: extractHeadings(content),
   };
 }
 
-export const prdDocs: PrdDoc[] = Object.entries(eagerModules)
-  .map(([path, content]) => buildDoc(path, content))
+const sitemapDoc: PrdDoc = buildDoc('docs/Sitemap.md', sitemapRaw, SITEMAP_GROUP);
+
+const functionDocs: PrdDoc[] = Object.entries(functionModules)
+  .map(([path, content]) => {
+    const clean = path.replace(/^\//, '');
+    const parts = clean.split('/');
+    const folder = parts.length >= 4 ? parts[2] : '其他功能';
+    return buildDoc(clean, content, folder);
+  })
+  .sort((a, b) => a.group.localeCompare(b.group, 'zh-Hant') || a.title.localeCompare(b.title, 'zh-Hant'));
+
+const legacyPrdDocs: PrdDoc[] = Object.entries(prdModules)
+  .map(([path, content]) => buildDoc(path, content, PRD_GROUP))
   .sort((a, b) => {
     if (a.date && b.date && a.date !== b.date) return a.date < b.date ? 1 : -1;
     if (a.date && !b.date) return -1;
     if (!a.date && b.date) return 1;
-    const groupDelta = GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
-    if (groupDelta !== 0) return groupDelta;
     return a.title.localeCompare(b.title, 'zh-Hant');
   });
 
-export const prdDocGroups = GROUP_ORDER.filter((group) =>
-  prdDocs.some((doc) => doc.group === group),
-);
+export const prdDocs: PrdDoc[] = [sitemapDoc, ...functionDocs, ...legacyPrdDocs];
+
+export const prdDocGroups: string[] = [
+  SITEMAP_GROUP,
+  ...Array.from(new Set(functionDocs.map((d) => d.group))).sort((a, b) =>
+    a.localeCompare(b, 'zh-Hant'),
+  ),
+  ...(legacyPrdDocs.length > 0 ? [PRD_GROUP] : []),
+];

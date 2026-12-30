@@ -163,6 +163,15 @@ const UploadProductLogView = lazy(() =>
 const PrdDescriptionsView = lazy(() =>
   import("./admin/PrdDescriptionsView").then((mod) => ({ default: mod.PrdDescriptionsView }))
 );
+const ChangelogView = lazy(() =>
+  import("./admin/ChangelogView").then((mod) => ({ default: mod.ChangelogView }))
+);
+const AutoFlowsView = lazy(() =>
+  import("./admin/AutoFlowsView").then((mod) => ({ default: mod.AutoFlowsView }))
+);
+const ApiMcpConnectionsView = lazy(() =>
+  import("./admin/ApiMcpConnectionsView").then((mod) => ({ default: mod.ApiMcpConnectionsView }))
+);
 const DailyCommandLogsView = lazy(() =>
   import("./admin/DailyCommandLogsView").then((mod) => ({ default: mod.DailyCommandLogsView }))
 );
@@ -345,6 +354,10 @@ const SELF_LOADING_VIEWS = new Set<ViewType>([
   "fds2-quote-photos",
   "fds2-quote-reference",
   "fds2-admin-email",
+  "fds2-admin-prd",
+  "fds2-admin-changelog",
+  "fds2-admin-auto-flows",
+  "fds2-admin-api-mcp",
   "fds2-admin-usage",
   "fds2-cases-orders",
   "fds2-cases-photos",
@@ -1152,7 +1165,27 @@ function AppShellContent() {
     if (!roleLoading && profileRole === 'pm' && isPmBlockedQuoteView(store.currentView)) {
       return <PmBudgetView />;
     }
-    if (store.currentView === 'fds2-admin-prd') return <PrdDescriptionsView />;
+    if (store.currentView === 'fds2-admin-prd') {
+      return !roleLoading && isAdmin ? (
+        <PrdDescriptionsView
+          onOpenRoute={(route) => {
+            window.history.pushState({}, '', route);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }}
+        />
+      ) : null;
+    }
+    if (store.currentView === 'fds2-admin-changelog') {
+      return !roleLoading && isAdmin ? <ChangelogView /> : null;
+    }
+    if (store.currentView === 'fds2-admin-auto-flows') {
+      return !roleLoading && isAdmin ? (
+        <AutoFlowsView onNavigateView={(view) => store.setCurrentView(view as ViewType)} />
+      ) : null;
+    }
+    if (store.currentView === 'fds2-admin-api-mcp') {
+      return !roleLoading && isAdmin ? <ApiMcpConnectionsView /> : null;
+    }
     if (store.currentView === 'fds2-admin-command-logs') return <DailyCommandLogsView />;
     if (store.currentView === 'fds2-admin-usage') return <UsageStatsView />;
     if (store.currentView === 'fds2-admin-dev-cost') return <DevelopmentCostView />;
