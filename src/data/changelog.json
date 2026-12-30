@@ -1,21 +1,38 @@
 {
-  "generatedAt": "2026-12-30T07:38:26.483Z",
-  "totalCommits": 1962,
+  "generatedAt": "2026-12-30T22:15:37.516Z",
+  "totalCommits": 1964,
   "totalDays": 111,
   "days": [
     {
       "date": "2026-12-30",
-      "totalCommits": 3,
+      "totalCommits": 5,
       "items": [
         {
           "module": "系統設定",
-          "summary": "加入每日更新記錄 GitHub Action，讓 changelog 能在 main 上自動產生並提交",
-          "commitCount": 1,
+          "summary": "維護查詢效能與穩定性；加入每日更新記錄 GitHub Action，讓 changelog 能在 main 上自動產生並提交",
+          "commitCount": 2,
           "commits": [
+            {
+              "hash": "6685b09a",
+              "author": "github-actions[bot]",
+              "subject": "chore(changelog): daily update 2026-12-30"
+            },
             {
               "hash": "32ed1285",
               "author": "CFB-APP02\\CFB App02",
               "subject": "加入每日更新記錄 GitHub Action，讓 changelog 能在 main 上自動產生並提交。"
+            }
+          ]
+        },
+        {
+          "module": "供應商文件與解析",
+          "summary": "補齊 API 與 MCP 連接頁先前未接入的 7 條呼叫日誌，讓管理頁能顯示完整 22 項統計",
+          "commitCount": 1,
+          "commits": [
+            {
+              "hash": "005625d4",
+              "author": "CFB-APP02\\CFB App02",
+              "subject": "補齊 API 與 MCP 連接頁先前未接入的 7 條呼叫日誌，讓管理頁能顯示完整 22 項統計。"
             }
           ]
         },
