@@ -17,12 +17,33 @@ export type EmailNotificationLog = {
   payload: Record<string, unknown>;
 };
 
+export type NotificationRule = {
+  ruleKey: string;
+  name: string;
+  description: string;
+  cronJobName: string | null;
+  scheduleLabel: string;
+  isActive: boolean;
+  sendEmail: boolean;
+  sendWhatsapp: boolean;
+  recipients: string[];
+  templatePreview: string;
+  updatedAt: string;
+};
+
 export const EMAIL_TYPE_LABELS: Record<string, string> = {
-  upload_log_report: '上載紀錄',
+  wa_delivery_reminder: '送貨／安裝 WhatsApp 提醒',
+  quote_email_manual: '客戶報價電郵（手動）',
+  quote_email_follow_up: '客戶報價電郵（自動跟進）',
+  quote_customer_request: '客戶報價選擇通知 PM',
+  quote_view: '客戶查看報價通知 PM',
+  quote_performance_weekly: '每週報價表現匯報',
+  document_parse_digest: '供應商文件解析每日摘要',
+  login_weekly_digest: '每週登入紀錄摘要',
+  upload_log_report: 'Shopify 上載紀錄',
   client_login: '客戶登入通知',
   daily_report: '每日動態報告',
   factory_upload: '廠家上載通知',
-  quote_performance_weekly: '每週報價表現匯報',
 };
 
 type LogRow = {
@@ -39,6 +60,20 @@ type LogRow = {
   payload: Record<string, unknown> | null;
 };
 
+type RuleRow = {
+  rule_key: string;
+  name: string;
+  description: string;
+  cron_job_name: string | null;
+  schedule_label: string;
+  is_active: boolean;
+  send_email: boolean;
+  send_whatsapp: boolean;
+  recipients: string[] | null;
+  template_preview: string;
+  updated_at: string;
+};
+
 type PostgrestError = { code?: string; message: string } | null;
 
 type LogTable = {
@@ -52,9 +87,27 @@ type LogTable = {
   };
 };
 
+type RuleTable = {
+  select: (columns: string) => {
+    order: (
+      column: string,
+      options: { ascending: boolean },
+    ) => Promise<{ data: RuleRow[] | null; error: PostgrestError }>;
+  };
+  update: (values: Record<string, unknown>) => {
+    eq: (column: string, value: string) => Promise<{ error: PostgrestError }>;
+  };
+};
+
 function logsTable(): LogTable {
   return (supabase as unknown as { from: (table: string) => LogTable }).from(
     'email_notification_logs',
+  );
+}
+
+function rulesTable(): RuleTable {
+  return (supabase as unknown as { from: (table: string) => RuleTable }).from(
+    'fds_notification_rules',
   );
 }
 
@@ -84,6 +137,24 @@ function fromRow(row: LogRow): EmailNotificationLog {
   };
 }
 
+function fromRuleRow(row: RuleRow): NotificationRule {
+  return {
+    ruleKey: row.rule_key,
+    name: row.name,
+    description: row.description ?? '',
+    cronJobName: row.cron_job_name,
+    scheduleLabel: row.schedule_label ?? '',
+    isActive: row.is_active !== false,
+    sendEmail: row.send_email !== false,
+    sendWhatsapp: row.send_whatsapp === true,
+    recipients: Array.isArray(row.recipients)
+      ? row.recipients.map((v) => String(v ?? '').trim()).filter(Boolean)
+      : [],
+    templatePreview: row.template_preview ?? '',
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function loadEmailNotificationLogs(): Promise<{
   rows: EmailNotificationLog[];
   missingTable: boolean;
@@ -102,7 +173,46 @@ export async function loadEmailNotificationLogs(): Promise<{
   return { rows: (data ?? []).map(fromRow), missingTable: false, error: null };
 }
 
-export async function resendEmailNotification(row: EmailNotificationLog): Promise<{ ok: boolean; error: string | null }> {
+export async function loadNotificationRules(): Promise<{
+  rules: NotificationRule[];
+  error: string | null;
+}> {
+  const { data, error } = await rulesTable()
+    .select(
+      'rule_key, name, description, cron_job_name, schedule_label, is_active, send_email, send_whatsapp, recipients, template_preview, updated_at',
+    )
+    .order('name', { ascending: true });
+  if (error) {
+    return { rules: [], error: error.message };
+  }
+  return { rules: (data ?? []).map(fromRuleRow), error: null };
+}
+
+export async function updateNotificationRule(
+  ruleKey: string,
+  patch: Partial<{
+    isActive: boolean;
+    sendEmail: boolean;
+    sendWhatsapp: boolean;
+    recipients: string[];
+  }>,
+): Promise<{ ok: boolean; error: string | null }> {
+  const dbPatch: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (patch.isActive !== undefined) dbPatch.is_active = patch.isActive;
+  if (patch.sendEmail !== undefined) dbPatch.send_email = patch.sendEmail;
+  if (patch.sendWhatsapp !== undefined) dbPatch.send_whatsapp = patch.sendWhatsapp;
+  if (patch.recipients !== undefined) dbPatch.recipients = patch.recipients;
+
+  const { error } = await rulesTable().update(dbPatch).eq('rule_key', ruleKey);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, error: null };
+}
+
+export async function resendEmailNotification(
+  row: EmailNotificationLog,
+): Promise<{ ok: boolean; error: string | null }> {
   if (row.notificationType !== 'upload_log_report') {
     return { ok: false, error: '這種類型還沒有重發入口' };
   }

@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { isSafeEmail, sendEmail } from "../_shared/email.ts";
 import { buildQuoteRequestEmail } from "../_shared/quoteRequestEmail.ts";
 import { buildQuoteViewEmail } from "../_shared/quoteViewEmail.ts";
+import { loadNotificationRule } from "../_shared/notificationRules.ts";
 
 /**
  * FDS-14：客戶提交報價選擇後通知該單負責 PM。
@@ -180,11 +181,20 @@ Deno.serve(async (req: Request) => {
   if (denied) return denied;
 
   let limit = 10;
+  let source = "";
   try {
     const body = await req.json();
     if (body && Number.isFinite(Number(body.limit))) limit = Number(body.limit);
+    if (body && typeof body.source === "string") source = body.source;
   } catch {
     // empty body is fine
+  }
+
+  if (source === "cron") {
+    const rule = await loadNotificationRule(admin, "quote_customer_request");
+    if (rule && (!rule.is_active || !rule.send_email)) {
+      return json({ ok: true, skipped: "rule_disabled", claimed: 0, results: [], views: [] });
+    }
   }
 
   const { data: claimed, error: claimError } = await admin.rpc("fds_quote_request_claim_notifications", { p_limit: limit });

@@ -8,6 +8,7 @@ import { localizeEnglishItemNames, localizeEnglishSampleItems } from "../_shared
 import { translateQuoteEmail } from "../_shared/translateQuoteEmail.ts";
 import { pmsProjectUrl, pmsServiceRoleKey } from "../_shared/pmsProject.ts";
 import { resolveQuoteEmailFooter } from "../_shared/resolveQuoteEmailFooter.ts";
+import { loadNotificationRule } from "../_shared/notificationRules.ts";
 
 /**
  * FDS-15 郵件 worker。
@@ -249,11 +250,20 @@ Deno.serve(async (req: Request) => {
   if (denied) return denied;
 
   let limit = 10;
+  let source = "";
   try {
     const body = await req.json();
     if (body && Number.isFinite(Number(body.limit))) limit = Number(body.limit);
+    if (body && typeof body.source === "string") source = body.source;
   } catch {
     // empty body is fine
+  }
+
+  if (source === "cron") {
+    const rule = await loadNotificationRule(admin, "quote_customer_email");
+    if (rule && (!rule.is_active || !rule.send_email)) {
+      return json({ ok: true, skipped: "rule_disabled", follow_ups_enqueued: 0, claimed: 0, results: [] });
+    }
   }
 
   const { data: queuedFollowUps, error: enqueueError } = await admin.rpc("fds_quote_email_enqueue_follow_ups", {

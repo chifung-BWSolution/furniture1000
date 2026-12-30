@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { isSafeEmail, sendEmail } from "../_shared/email.ts";
+import { loadNotificationRule, logNotificationEvent } from "../_shared/notificationRules.ts";
 import {
   aggregateWeeklyLoginLogs,
   buildWeeklyLoginDigestEmail,
@@ -195,10 +196,19 @@ Deno.serve(async (req: Request) => {
   const dryRun = body.dry_run === true || body.preview === true;
   const force = body.force === true;
   const skipIdempotency = body.skip_idempotency === true;
+  const isCron = body.source === "cron" || req.headers.get("x-worker-secret") !== null;
+
+  const notificationRule = await loadNotificationRule(admin, "login_weekly_digest");
+  if (isCron && !dryRun && !force && notificationRule && (!notificationRule.is_active || !notificationRule.send_email)) {
+    return jsonResponse({ ok: true, skipped: "rule_disabled" });
+  }
 
   let recipients: string[];
   try {
-    recipients = resolveRecipients(body.to);
+    const ruleRecipients = notificationRule?.recipients?.length
+      ? notificationRule.recipients
+      : undefined;
+    recipients = resolveRecipients(body.to ?? ruleRecipients);
   } catch (err) {
     return jsonResponse(
       { error: err instanceof Error ? err.message : "Invalid recipients" },
@@ -318,6 +328,19 @@ Deno.serve(async (req: Request) => {
         provider: sent.provider,
         provider_id: sent.id,
       });
+      await logNotificationEvent(admin, {
+        recipient,
+        notification_type: "login_weekly_digest",
+        status: "success",
+        provider: sent.provider,
+        message_id: sent.id,
+        payload: {
+          week_start: range.weekStartDate,
+          week_end: range.weekEndDate,
+          source: isCron ? "cron" : "manual",
+          test: body.test === true,
+        },
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (!skipIdempotency) {
@@ -333,6 +356,18 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      await logNotificationEvent(admin, {
+        recipient,
+        notification_type: "login_weekly_digest",
+        status: "failed",
+        error_message: msg,
+        payload: {
+          week_start: range.weekStartDate,
+          week_end: range.weekEndDate,
+          source: isCron ? "cron" : "manual",
+          test: body.test === true,
+        },
+      });
       results.push({
         recipient,
         status: "failed",

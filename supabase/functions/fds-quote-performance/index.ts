@@ -15,6 +15,7 @@ import {
   type RawProjectRow,
 } from "../_shared/quotePerformance.ts";
 import { buildQuotePerformanceEmail } from "../_shared/quotePerformanceEmail.ts";
+import { loadNotificationRule } from "../_shared/notificationRules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -346,9 +347,21 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const notificationRule = await loadNotificationRule(admin, "quote_performance_weekly");
+    if (isCron && notificationRule && (!notificationRule.is_active || !notificationRule.send_email)) {
+      return jsonResponse({
+        ok: true,
+        status: "skipped",
+        reason: "rule_disabled",
+      });
+    }
+
     let recipients: string[];
     try {
-      recipients = resolveRecipients(body.to);
+      const ruleRecipients = notificationRule?.recipients?.length
+        ? notificationRule.recipients
+        : undefined;
+      recipients = resolveRecipients(body.to ?? ruleRecipients);
     } catch (err) {
       return jsonResponse(
         { error: err instanceof Error ? err.message : "Invalid recipients" },

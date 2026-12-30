@@ -1,5 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 import {pmsProjectUrl,pmsServiceRoleKey,FURNITURE_PRODUCTION_REF} from "../_shared/pmsProject.ts";
+import {loadNotificationRule,logNotificationEvent} from "../_shared/notificationRules.ts";
 import {installSpanDays,isPpProject,piecesForDelivery,prepare,reminderText,send,bridge,type Delivery,type Order,type WaybillLine} from "./reminder.ts";
 
 const env=(name:string)=>Deno.env.get(name)?.trim()??"";
@@ -67,6 +68,10 @@ Deno.serve(async req=>{
     const test=body.action==="test";
     if(!test && Object.keys(body).length) return json(400,"invalid");
     if(!test && env("FDS_WA_ENABLED")!=="true") return json(200,"disabled");
+    if(!test){
+      const rule=await loadNotificationRule(db,"wa_delivery_reminder");
+      if(rule && (!rule.is_active || !rule.send_whatsapp)) return json(200,"rule_disabled");
+    }
     const restrict=test || url!=="https://"+FURNITURE_PRODUCTION_REF+".supabase.co" || env("FDS_WA_ALL_CUSTOMERS")!=="true";
     if(restrict && !allow.length) return json(403,"allowlist_required");
     if(!key || !base.startsWith("https://") || !pmsServiceRoleKey()) return json(503,"config");
@@ -108,6 +113,18 @@ Deno.serve(async req=>{
       await db.from("fds_wa_reminders").update({...result,status:state,
         ...(exhausted?{reason:"offline_limit"}:{}),sent_at:state==="sent"?new Date().toISOString():null})
         .eq("id",job.id).eq("status","sending").throwOnError();
+      if(message && (state==="sent" || state==="failed" || state==="blocked")){
+        await logNotificationEvent(db,{
+          recipient:"***"+message.digits.slice(-4),
+          notification_type:"wa_delivery_reminder",
+          related_quote_id:loaded?.project?.project_code??null,
+          status:state==="sent"?"success":"failed",
+          error_message:state==="sent"?null:String(result.reason??state),
+          provider:"whatsapp",
+          message_id:result.message_id??null,
+          payload:{reminder_id:job.id,order_id:d.order_id,http_status:result.http_status??null,test},
+        });
+      }
       if([401,403,404].includes(result.http_status??0)){
         console.error("FDS WA paused",result.http_status);
         return json(502,"paused");
