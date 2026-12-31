@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   BookOpenText,
   ChevronDown,
@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import { renderMarkdownToHtml } from '@/lib/markdown';
 import {
+  PRD_DOC_LINK_PREFIX,
   prdDocGroups,
   prdDocs,
+  rewritePrdDocLinks,
   slugifyHeading,
   type PrdDoc,
 } from '@/lib/prd-docs';
@@ -35,7 +37,7 @@ interface PrdDescriptionsViewProps {
 export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState<string>('all');
-  const [selectedId, setSelectedId] = useState(prdDocs[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     for (const g of prdDocGroups) {
@@ -50,12 +52,30 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
     return prdDocs.filter((doc) => {
       if (group !== 'all' && doc.group !== group) return false;
       if (!q) return true;
-      return [doc.title, doc.slug, doc.path, doc.group, doc.route ?? '', doc.menu ?? '']
+      return [doc.title, doc.slug, doc.path, doc.group, doc.route ?? '', doc.menu ?? '', ...doc.routes]
         .join(' ')
         .toLowerCase()
         .includes(q);
     });
   }, [group, search]);
+
+  const overviewGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matchingDocs = q
+      ? prdDocs.filter((doc) =>
+          [doc.title, doc.slug, doc.path, doc.group, doc.route ?? '', doc.menu ?? '', ...doc.routes]
+            .join(' ')
+            .toLowerCase()
+            .includes(q),
+        )
+      : prdDocs;
+    return prdDocGroups
+      .map((name) => ({
+        name,
+        count: matchingDocs.filter((doc) => doc.group === name).length,
+      }))
+      .filter((item) => item.count > 0);
+  }, [search]);
 
   const groupedDocs = useMemo(() => {
     const map = new Map<string, PrdDoc[]>();
@@ -67,13 +87,21 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
   }, [filtered]);
 
   const selected = useMemo(
-    () => prdDocs.find((doc) => doc.id === selectedId) ?? filtered[0] ?? null,
-    [filtered, selectedId],
+    () => prdDocs.find((doc) => doc.id === selectedId) ?? null,
+    [selectedId],
   );
 
   const html = useMemo(
-    () => (selected ? renderMarkdownToHtml(selected.content) : ''),
+    () =>
+      selected
+        ? renderMarkdownToHtml(rewritePrdDocLinks(selected.content, selected.path))
+        : '',
     [selected],
+  );
+
+  const visibleGroupCount = useMemo(
+    () => new Set(filtered.map((doc) => doc.group)).size,
+    [filtered],
   );
 
   useEffect(() => {
@@ -100,6 +128,18 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
     }
   };
 
+  const openDocFromContentClick = (event: MouseEvent<HTMLDivElement>) => {
+    const anchor = (event.target as HTMLElement).closest('a');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!href.startsWith(PRD_DOC_LINK_PREFIX)) return;
+    event.preventDefault();
+    const docId = decodeURIComponent(href.slice(PRD_DOC_LINK_PREFIX.length));
+    if (prdDocs.some((doc) => doc.id === docId)) {
+      setSelectedId(docId);
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
       {/* 固定頁頭 */}
@@ -119,8 +159,8 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant="secondary">共 {prdDocs.length} 份文檔</Badge>
-            <Badge variant="outline">{prdDocGroups.length} 個群組</Badge>
+            <Badge variant="secondary">共 {filtered.length} 份文檔</Badge>
+            <Badge variant="outline">{visibleGroupCount} 個群組</Badge>
           </div>
         </div>
       </header>
@@ -140,7 +180,13 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <Select value={group} onValueChange={setGroup}>
+            <Select
+              value={group}
+              onValueChange={(value) => {
+                setGroup(value);
+                setSelectedId('');
+              }}
+            >
               <SelectTrigger className="h-9 w-full text-sm" aria-label="篩選模塊">
                 <SelectValue placeholder="選擇模塊" />
               </SelectTrigger>
@@ -153,6 +199,24 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="shrink-0 px-3 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setGroup('all');
+                setSelectedId('');
+              }}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${
+                !selected && group === 'all'
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-foreground/80 hover:bg-muted/70'
+              }`}
+            >
+              <FolderOpen className="h-4 w-4 shrink-0" />
+              模塊總覽
+            </button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -290,13 +354,77 @@ export function PrdDescriptionsView({ onOpenRoute }: PrdDescriptionsViewProps) {
 
               <div
                 ref={contentRef}
+                onClick={openDocFromContentClick}
                 className="prd-markdown min-h-0 flex-1 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-foreground md:px-8 [&_a]:text-primary [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:scroll-mt-4 [&_h2]:text-lg [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:scroll-mt-4 [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ol]:my-2 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5 [&_th]:border [&_th]:border-border [&_th]:bg-muted/50 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_ul]:my-2"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             </>
+          ) : group !== 'all' ? (
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-8">
+              <div className="mb-1 text-xs text-muted-foreground">模塊入口</div>
+              <h2 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">{group}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                從下方清單開啟該模塊的頁面說明。
+              </p>
+              {filtered.length === 0 ? (
+                <CompactEmptyState
+                  icon={FileText}
+                  title="找不到符合條件的文檔"
+                  className="p-6"
+                />
+              ) : (
+                <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                  {filtered.map((doc) => (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => setSelectedId(doc.id)}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/60"
+                    >
+                      <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                        {doc.title}
+                      </span>
+                      {doc.routes[0] && (
+                        <span className="hidden font-mono-data text-xs text-muted-foreground sm:inline">
+                          {doc.routes[0]}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="flex h-full items-center justify-center p-8">
-              <CompactEmptyState icon={FileText} title="尚未有文檔" />
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-8">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">系統設計說明</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                按一級選單瀏覽各模塊規格。點卡片可篩選該組，再從左側或下方清單開啟頁面說明。
+              </p>
+              {overviewGroups.length === 0 ? (
+                <CompactEmptyState
+                  icon={FileText}
+                  title="沒有符合條件的模塊"
+                  className="p-6"
+                />
+              ) : (
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {overviewGroups.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => {
+                        setGroup(item.name);
+                        setSelectedId('');
+                      }}
+                      className="rounded-xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:bg-primary/5"
+                    >
+                      <div className="text-base font-bold text-foreground">{item.name}</div>
+                      <div className="mt-2 text-sm text-muted-foreground">{item.count} 頁</div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </article>

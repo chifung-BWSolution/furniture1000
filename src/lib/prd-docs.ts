@@ -33,6 +33,7 @@ export type PrdDoc = {
   group: string;
   date: string | null;
   route: string | null;
+  routes: string[];
   menu: string | null;
   files: string | null;
   content: string;
@@ -106,11 +107,73 @@ function extractMetaCell(markdown: string, label: string): string | null {
  * 說明書頁面的「前往頁面」只開主路由，取第一個反引號路徑。
  */
 function primaryRouteFromCell(raw: string | null): string | null {
-  if (!raw) return null;
-  const routes = Array.from(raw.matchAll(/`(\/[^`\s]*)`/g), (m) => m[1]);
+  const routes = routesFromCell(raw);
   if (routes.length > 0) return routes[0];
+  if (!raw) return null;
   const trimmed = raw.replace(/`/g, '').trim();
   return trimmed.startsWith('/') ? trimmed : null;
+}
+
+function routesFromCell(raw: string | null): string[] {
+  if (!raw) return [];
+  const routes = Array.from(raw.matchAll(/`(\/[^`\s]*)`/g), (m) => m[1]);
+  return Array.from(new Set(routes));
+}
+
+/** Prefix for same-page document links rewritten from relative `.md` links. */
+export const PRD_DOC_LINK_PREFIX = '#prd-doc=';
+
+function normalizeRelativeDocPath(currentPath: string, relative: string): string | null {
+  const pathOnly = relative.split('#')[0].split('?')[0];
+  if (!/\.md$/i.test(pathOnly)) return null;
+  let decoded = pathOnly;
+  try {
+    decoded = decodeURIComponent(pathOnly);
+  } catch {
+    /* keep the original text when a link is not valid percent-encoding */
+  }
+  const parts = currentPath
+    .replace(/\\/g, '/')
+    .split('/')
+    .slice(0, -1)
+    .filter(Boolean);
+  for (const segment of decoded.replace(/\\/g, '/').replace(/\.md$/i, '').split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(segment);
+  }
+  return `${parts.join('/')}.md`;
+}
+
+/**
+ * Resolve a relative `.md` link in a document (for example the Sitemap's
+ * `functions/<module>/<page>.md`) to the doc id used by the viewer.
+ */
+export function resolvePrdDocHref(currentPath: string, href: string): string | null {
+  const raw = String(href || '').trim();
+  if (!raw) return null;
+  if (/^(?:https?:|mailto:|tel:|data:)/i.test(raw)) return null;
+  if (raw.startsWith('/') || raw.startsWith('#')) return null;
+  return normalizeRelativeDocPath(currentPath, raw);
+}
+
+/**
+ * Rewrite relative document links (Sitemap → page doc) to same-page anchors.
+ * The viewer intercepts these anchors and opens the target doc without leaving
+ * 系統設定 → 產品說明書. External links and in-page anchors are left untouched.
+ */
+export function rewritePrdDocLinks(markdown: string, currentPath: string): string {
+  return markdown.replace(
+    /\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,
+    (match, label: string, href: string) => {
+      const target = resolvePrdDocHref(currentPath, href);
+      if (!target) return match;
+      return `[${label}](${PRD_DOC_LINK_PREFIX}${encodeURIComponent(target)})`;
+    },
+  );
 }
 
 export function slugifyHeading(text: string): string {
@@ -163,6 +226,7 @@ function buildDoc(path: string, rawContent: string, group: string): PrdDoc {
     group,
     date: prdMtimes[clean] ?? dateFromContent(content) ?? dateFromPath(clean),
     route,
+    routes: routesFromCell(routeCell),
     menu: extractMetaCell(content, '一級選單'),
     files: extractMetaCell(content, '主要檔案'),
     content,
