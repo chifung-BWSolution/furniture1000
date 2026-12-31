@@ -1,17 +1,52 @@
 {
-  "generatedAt": "2026-12-30T22:15:37.516Z",
-  "totalCommits": 1964,
-  "totalDays": 111,
+  "generatedAt": "2026-12-31T21:59:53.249Z",
+  "totalCommits": 1967,
+  "totalDays": 112,
   "days": [
     {
+      "date": "2026-12-31",
+      "totalCommits": 2,
+      "items": [
+        {
+          "module": "系統設定",
+          "summary": "產品說明書改為 OTC 式模塊總覽與入口清單",
+          "commitCount": 1,
+          "commits": [
+            {
+              "hash": "72b5cbf6",
+              "author": "CFB-APP02\\CFB App02",
+              "subject": "產品說明書改為 OTC 式模塊總覽與入口清單"
+            }
+          ]
+        },
+        {
+          "module": "RFQ 採購",
+          "summary": "補齊全站 71 份逐頁產品說明書並改寫 Sitemap 索引",
+          "commitCount": 1,
+          "commits": [
+            {
+              "hash": "f160ad2f",
+              "author": "CFB-APP02\\CFB App02",
+              "subject": "補齊全站 71 份逐頁產品說明書並改寫 Sitemap 索引"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "date": "2026-12-30",
-      "totalCommits": 5,
+      "totalCommits": 6,
       "items": [
         {
           "module": "系統設定",
           "summary": "維護查詢效能與穩定性；加入每日更新記錄 GitHub Action，讓 changelog 能在 main 上自動產生並提交",
-          "commitCount": 2,
+          "commitCount": 3,
           "commits": [
+            {
+              "hash": "5511840a",
+              "author": "github-actions[bot]",
+              "subject": "chore(changelog): daily update 2026-12-30"
+            },
             {
               "hash": "6685b09a",
               "author": "github-actions[bot]",
