@@ -87,12 +87,30 @@ export function stripUnimplementedLines(markdown: string): string {
     .join('\n');
 }
 
-function extractMetaCell(markdown: string, label: string): string | null {
+function extractMetaCellRaw(markdown: string, label: string): string | null {
   const re = new RegExp(`^\\|\\s*${label}\\s*\\|\\s*([^|\\n]+)\\|`, 'm');
   const match = markdown.match(re);
   if (!match) return null;
-  const cleaned = match[1].replace(/`/g, '').trim();
+  return match[1].trim() || null;
+}
+
+function extractMetaCell(markdown: string, label: string): string | null {
+  const raw = extractMetaCellRaw(markdown, label);
+  if (!raw) return null;
+  const cleaned = raw.replace(/`/g, '').trim();
   return cleaned || null;
+}
+
+/**
+ * 檔頭的「路由」可列出主路由與別名（各自用反引號包住）。
+ * 說明書頁面的「前往頁面」只開主路由，取第一個反引號路徑。
+ */
+function primaryRouteFromCell(raw: string | null): string | null {
+  if (!raw) return null;
+  const routes = Array.from(raw.matchAll(/`(\/[^`\s]*)`/g), (m) => m[1]);
+  if (routes.length > 0) return routes[0];
+  const trimmed = raw.replace(/`/g, '').trim();
+  return trimmed.startsWith('/') ? trimmed : null;
 }
 
 export function slugifyHeading(text: string): string {
@@ -134,8 +152,8 @@ function buildDoc(path: string, rawContent: string, group: string): PrdDoc {
   const clean = path.replace(/^\//, '');
   const file = clean.split('/').pop() ?? clean;
   const content = stripUnimplementedLines(rawContent);
-  const routeMatch = extractMetaCell(content, '路由');
-  const route = routeMatch && routeMatch.startsWith('/') ? routeMatch : null;
+  const routeCell = extractMetaCellRaw(content, '路由');
+  const route = primaryRouteFromCell(routeCell);
   return {
     id: clean,
     path: clean,
